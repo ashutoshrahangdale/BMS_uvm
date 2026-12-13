@@ -115,7 +115,7 @@ class i2c_cov_bus extends uvm_subscriber #(i2c_item);
       bins tiny  = {[1:2]};
       bins small_stretch = {[3:8]};
       bins mid   = {[9:32]};
-      bins large = {[33:$]};
+      bins large_stretch = {[33:$]};
     }
     x_sym_ack: cross cp_sym, cp_ack {
       // only bytes carry an ACK bit
