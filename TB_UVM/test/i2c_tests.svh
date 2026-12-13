@@ -641,8 +641,9 @@ class i2c_gc_10bit_test extends i2c_base_test;
   endtask
 
   virtual task run_scenario();
-    i2c_ext_wr_seq gc, ten;
+    i2c_ext_wr_seq gc, ten, fill, pressure;
     uvm_reg_data_t v, raw;
+    bit pressure_done, reserve_stall_seen;
 
     // general call: address 0x00, write one byte
     gc = i2c_ext_wr_seq::type_id::create("gc");
@@ -691,6 +692,65 @@ class i2c_gc_10bit_test extends i2c_base_test;
       dut_read("ACQDATA", raw);
       if (raw[10:0] !== {ACQ_STOP, 8'h00})
         `uvm_error("GC10", $sformatf("10-bit ACQ STOP = 0x%03h", raw[10:0]))
+    end
+
+    // Fill the ACQ FIFO to 63 entries using complete 10-bit transactions.
+    // The next transaction must preserve one slot for its STOP marker: the
+    // second data byte should stretch at level 63 until software drains one.
+    dut_write("FIFO_CTRL", 32'h80);
+    wait_clocks(4);
+    for (int k = 0; k < 21; k++) begin
+      fill = i2c_ext_wr_seq::type_id::create($sformatf("acq_fill_%0d", k));
+      fill.addr = 10'h150;
+      fill.addr10 = 1'b1;
+      fill.payload.push_back(8'h40 + k[7:0]);
+      fill.start(vsqr.ctrl_sqr);
+    end
+    dut_read("TARGET_FIFO_STATUS", v);
+    if (v[27:16] != 63) begin
+      `uvm_error("GC10", $sformatf("ACQ fill level %0d, expected 63 before reserve test", v[27:16]))
+    end else begin
+      // Free two entries so address + first data byte consume them, leaving
+      // precisely the reserved STOP slot when the second data byte arrives.
+      dut_read("ACQDATA", raw);
+      dut_read("ACQDATA", raw);
+      pressure = i2c_ext_wr_seq::type_id::create("acq_reserve_pressure");
+      pressure.addr = 10'h150;
+      pressure.addr10 = 1'b1;
+      pressure.payload.push_back(8'hD1);
+      pressure.payload.push_back(8'hD2);
+      pressure_done = 1'b0;
+      reserve_stall_seen = 1'b0;
+      fork
+        begin
+          pressure.start(vsqr.ctrl_sqr);
+          pressure_done = 1'b1;
+        end
+        begin
+          for (int poll = 0; poll < 100000 && !pressure_done && !reserve_stall_seen; poll++) begin
+            @(posedge apb_vif.pclk);
+            if (env.probe_vif.tgt_state == 4'd6 &&
+                env.probe_vif.acq_lvl == 12'd63 && !env.probe_vif.scl_flt) begin
+              wait_clocks(8);
+              reserve_stall_seen = (env.probe_vif.tgt_state == 4'd6 &&
+                                    env.probe_vif.acq_lvl == 12'd63 &&
+                                    !env.probe_vif.scl_flt);
+            end
+          end
+          if (reserve_stall_seen) dut_read("ACQDATA", raw);
+        end
+      join
+      if (!reserve_stall_seen)
+        `uvm_error("GC10", "target did not stretch at ACQ level 63 to preserve STOP capacity")
+
+      dut_read("TARGET_FIFO_STATUS", v);
+      if (v[27:16] != 64)
+        `uvm_error("GC10", $sformatf("ACQ level after reserve-pressure transfer is %0d, expected 64", v[27:16]))
+      for (int k = 0; k < 64; k++) begin
+        dut_read("ACQDATA", raw);
+        if (k == 63 && raw[10:8] !== ACQ_STOP)
+          `uvm_error("GC10", $sformatf("last ACQ entry is 0x%03h, expected retained STOP", raw[10:0]))
+      end
     end
   endtask
 endclass

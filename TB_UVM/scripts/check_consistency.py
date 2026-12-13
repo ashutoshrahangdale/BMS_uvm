@@ -823,6 +823,19 @@ if ("Target-side writes are captured in ACQ, not the controller RX FIFO." in tgt
 else:
     bad("target receive or HOST FIFO level assertions use an incorrect FIFO/status field")
 
+# ACQ backpressure must preserve a terminal slot, with a directed saturation
+# scenario proving the target stretches before consuming that reserved entry.
+acq_rtl_txt = read("rtl/i2c_target_fsm.v")
+acq_test_txt = read("test/i2c_tests.svh")
+if ("else if (!acq_ok_addr) begin" in acq_rtl_txt and
+        "if (acq_ok_addr) begin" in acq_rtl_txt and
+        "SIG_NACK_STOP : SIG_STOP, 8'd0" in acq_rtl_txt and
+        "reserve_stall_seen" in acq_test_txt and
+        "expected retained STOP" in acq_test_txt):
+    ok("target ACQ backpressure reserves STOP capacity and has saturation coverage")
+else:
+    bad("target ACQ data path can consume the reserved STOP slot or lacks saturation coverage")
+
 # OVRD bit 0 enables the override, bit 1 is SCL, and bit 2 is SDA; 0x3 pulls
 # SDA low while releasing SCL.
 if ("ral_wr(\"OVRD\", 32'h3);                    // SDA pulled low, SCL released" in vseq_txt and
