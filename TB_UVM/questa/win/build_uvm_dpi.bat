@@ -39,8 +39,10 @@ if not defined MTI_PLI (
 )
 
 echo [uvm-dpi] Building %UVM_DPI_STEM%.dll from UVM 1.2 sources...
-"%UVM_DPI_COMPILER%" -g -DQUESTA -W -shared -Bsymbolic -x c ^
-    -I"%QUESTA_HOME%\include" "%UVM_SRC%\dpi\uvm_dpi.cc" ^
+rem -x c applies to subsequent files until reset. Reset before passing mtipli.dll,
+rem or GCC tries to parse that binary DLL as C source (the reported stray-byte errors).
+"%UVM_DPI_COMPILER%" -g -DQUESTA -W -shared -Bsymbolic ^
+    -I"%QUESTA_HOME%\include" -x c "%UVM_SRC%\dpi\uvm_dpi.cc" -x none ^
     -o "%UVM_DPI_STEM%.dll" "%MTI_PLI%" -lregex
 if errorlevel 1 (
     echo [uvm-dpi] ERROR: DPI build failed. Check compiler architecture and Questa include/library paths.
