@@ -182,6 +182,21 @@ class i2c_base_test extends uvm_test;
     v = s.value;
   endtask
 
+  // Wait for a live register bit while another sequence is driving the bus.
+  task automatic wait_reg_bit(string reg_name, int unsigned bit_idx,
+                              int unsigned max_polls, output bit found);
+    uvm_reg_data_t v;
+    found = 1'b0;
+    for (int unsigned i = 0; i < max_polls; i++) begin
+      dut_read(reg_name, v);
+      if (v[bit_idx] === 1'b1) begin
+        found = 1'b1;
+        return;
+      end
+      wait_clocks(1);
+    end
+  endtask
+
   //=========================================================== report
   function void report_phase(uvm_phase phase);
     uvm_report_server svr;

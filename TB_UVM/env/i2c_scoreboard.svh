@@ -315,7 +315,7 @@ class i2c_scoreboard extends uvm_scoreboard;
           fe = bits_to_fmt(tr.data[12:0]);
           if (!fifo.push_fmt(fe)) begin
             bump_excl(`SB_EXCL_FMT_DROP);
-          end else if (mode != MODE_TGT_ONLY && ctrl_enablehost) begin
+          end else if (ctrl_enablehost) begin
             // A command only turns into bus traffic when the controller is
             // enabled (CTRL.ENABLEHOST).  A test that fills the FMT FIFO with
             // the host disabled gets no prediction -- and therefore no false
@@ -335,10 +335,10 @@ class i2c_scoreboard extends uvm_scoreboard;
         8'h20: begin      // FIFO_CTRL: four independent reset pulses
           if (tr.data[0]) fifo.flush(FIFO_RX);
           if (tr.data[1]) fifo.flush(FIFO_FMT);
-          if (tr.data[2]) fifo.flush(FIFO_ACQ);
-          if (tr.data[3]) fifo.flush(FIFO_TX);
+          if (tr.data[7]) fifo.flush(FIFO_ACQ);
+          if (tr.data[8]) fifo.flush(FIFO_TX);
           if (tr.data[1]) ctrl.clear();     // FMT flush drops pending commands
-          if (tr.data[3]) tgt.clear();
+          if (tr.data[8]) tgt.clear();
         end
         //----------------------------------------------- control mirror
         8'h10: begin      // CTRL
@@ -352,12 +352,12 @@ class i2c_scoreboard extends uvm_scoreboard;
           tgt.addr0 = tr.data[6:0];   tgt.mask0 = tr.data[13:7];
           tgt.addr1 = tr.data[20:14]; tgt.mask1 = tr.data[27:21];
         end
-        8'h84: begin      // TARGET_ID10
-          tgt.addr10    = tr.data[9:0];
-          tgt.addr10_en = tr.data[10];
+        8'h84: begin      // TARGET_ID10 (enable is EXT_CTRL.ADDR10_EN)
+          tgt.addr10 = tr.data[9:0];
         end
-        8'h80: begin      // EXT_CTRL: general call + filter + DMA
-          tgt.gc_en = tr.data[0];
+        8'h80: begin      // EXT_CTRL: general call + 10-bit address + filter + DMA
+          tgt.gc_en     = tr.data[0];
+          tgt.addr10_en = tr.data[1];
         end
         8'h6C: begin      // TARGET_ACK_CTRL live credit / software NACK pulse
           tgt.ack_ctrl_nbytes = tr.data[8:0];
@@ -471,8 +471,12 @@ class i2c_scoreboard extends uvm_scoreboard;
     bit [7:0]  expected_tx, fifo_tx;
 
     n_bus++;
-    dut_is_target     = (mode != MODE_CTRL_ONLY);
-    dut_is_controller = (mode != MODE_TGT_ONLY);
+    // Track the live CTRL enable bits rather than freezing the DUT role from
+    // the build-time topology. Some directed tests enable both blocks at run
+    // time (for example arbitration), even when the external-agent topology is
+    // TGT_ONLY.
+    dut_is_target     = ctrl_enabletarget;
+    dut_is_controller = ctrl_enablehost;
 
     if (it.sym == SYM_STRETCH) begin
       n_stretch++;                 // timing, judged by the stretch tests

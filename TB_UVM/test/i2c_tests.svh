@@ -656,7 +656,8 @@ class i2c_gc_10bit_test extends i2c_base_test;
     end
 
     // 10-bit addressing: 0x150, write one byte
-    dut_write("FIFO_CTRL", 32'h4);      // clear the general-call ACQ entries
+    dut_write("FIFO_CTRL", 32'h80);    // ACQRST is bit 7
+    wait_clocks(4);                      // allow the synchronized reset pulse to land
     ten = i2c_ext_wr_seq::type_id::create("ten");
     ten.addr   = 10'h150;
     ten.addr10 = 1'b1;
@@ -701,20 +702,32 @@ class i2c_nack_test extends i2c_base_test;
     dut_write("TIMING1", 32'h0001_0001);
     dut_write("TIMING3", 32'h000A_000A);
     dut_write("TARGET_ID", 32'h0000_0A50);
-    dut_write("TARGET_ACK_CTRL", 32'h8000_0002);   // nack=1, after 2 bytes
-    dut_write("CTRL", 32'h2);
+    dut_write("CTRL", 32'h12);                    // ENABLETARGET | ACK_CTRL_EN
   endtask
 
   virtual task run_scenario();
     i2c_ext_wr_seq w;
     uvm_reg_data_t v;
 
+    bit stretch_found;
+
     w = i2c_ext_wr_seq::type_id::create("nack_wr");
     w.addr = 10'h050;
     for (int i = 0; i < 4; i++) w.payload.push_back(8'h40 + i[7:0]);
-    w.stop_after = 1'b0;                 // the transfer should not reach the last byte
-    w.start(vsqr.ctrl_sqr);
-    wait_clocks(50);
+    w.stop_after = 1'b1;
+    fork
+      w.start(vsqr.ctrl_sqr);
+      begin
+        // ACK-control count writes are accepted only while the target is
+        // stretching at a data ACK boundary. Grant two bytes, then request NACK.
+        wait_reg_bit("STATUS", 10, 3000, stretch_found);
+        if (!stretch_found) `uvm_error("NACK", "target never entered ACK-control stretch")
+        else dut_write("TARGET_ACK_CTRL", 32'h0000_0002);
+        wait_reg_bit("STATUS", 10, 3000, stretch_found);
+        if (!stretch_found) `uvm_error("NACK", "target did not re-enter ACK-control stretch after two credits")
+        else dut_write("TARGET_ACK_CTRL", 32'h8000_0000);
+      end
+    join
 
     dut_read("TARGET_NACK_COUNT", v);
     if (v[7:0] < 1)
@@ -772,6 +785,12 @@ class i2c_nack_recovery_order_test extends i2c_base_test;
     dut_write("INTR_STATE", 32'h0000_7FFF);   // W1C everything
     e = '{nakok:1, rcont:0, readb:0, stop:1, start:0, fbyte:8'h00};
     dut_write("FDATA", {19'd0, fmt_to_bits(e)});   // {NAKOK, STOP}
+    begin
+      bit recovery_idle;
+      wait_reg_bit("STATUS", 3, 2000, recovery_idle);
+      if (!recovery_idle)
+        `uvm_error("NACK_REC", "the NAKOK/STOP recovery command did not return HOSTIDLE")
+    end
 
     // 3. Restore the peer's address-ACK policy; otherwise this would simply
     // NACK the next address again rather than exercise controller recovery.
@@ -784,7 +803,7 @@ class i2c_nack_recovery_order_test extends i2c_base_test;
     dut_write("TIMING3", 32'h000A_000A);
     w = i2c_ctrl_write_vseq::type_id::create("after_recovery");
     w.tgt_addr   = 7'h50;
-    w.expect_ack = 1'b0;
+    w.expect_ack = 1'b1;
     w.start(vsqr);
     dut_read("STATUS", v);
     `uvm_info("NACK_REC", $sformatf("after recovery: STATUS=0x%08h (hostidle=%0b)", v, v[3]), UVM_LOW)
@@ -834,8 +853,9 @@ class i2c_unexp_stop_test extends i2c_base_test;
               v, v[13]), UVM_LOW)
 
     // the target must still accept a legal transfer. Flush the prior ACQ
-    // capture, then check the target receive path (not the controller RX FIFO).
-    dut_write("FIFO_CTRL", 32'h4);
+    // capture (ACQRST is bit 7), then check target receive traffic.
+    dut_write("FIFO_CTRL", 32'h80);
+    wait_clocks(4);
     dut_write("TARGET_ACK_CTRL", 32'h0);
     dut_write("INTR_STATE", 32'h0000_7FFF);
     legal_wr = i2c_ext_wr_seq::type_id::create("legal");
@@ -919,7 +939,8 @@ class i2c_stretch_test extends i2c_base_test;
     cfg.tgt_cfg.addr0          = 7'h50;
     cfg.tgt_cfg.mask0          = 7'h7F;
     cfg.tgt_cfg.stretch_en     = 1'b1;
-    cfg.tgt_cfg.stretch_cycles = 8;
+    // The bus monitor reports a stretch only after 100 continuous low cycles.
+    cfg.tgt_cfg.stretch_cycles = 200;
   endfunction
 
   virtual task run_scenario();
@@ -953,7 +974,7 @@ class i2c_bus_timeout_test extends i2c_base_test;
     cfg.tgt_cfg.addr0          = 7'h50;
     cfg.tgt_cfg.mask0          = 7'h7F;
     cfg.tgt_cfg.stretch_en     = 1'b1;
-    cfg.tgt_cfg.stretch_cycles = 20000;     // longer than the bus timeout
+    cfg.tgt_cfg.stretch_cycles = 500;       // longer than TIMEOUT_CTRL (255), short enough to release
   endfunction
 
   virtual task configure_dut();
@@ -1083,28 +1104,38 @@ class i2c_ack_ctrl_test extends i2c_base_test;
     dut_write("TIMING1", 32'h0001_0001);
     dut_write("TIMING3", 32'h000A_000A);
     dut_write("TARGET_ID", 32'h0000_0A50);
-    dut_write("CTRL", 32'h2);
+    dut_write("CTRL", 32'h12);                    // ENABLETARGET | ACK_CTRL_EN
   endtask
 
   virtual task run_scenario();
     uvm_reg_data_t v;
     i2c_ext_wr_seq w;
+    bit stretch_found;
 
     for (int n = 1; n <= 3; n++) begin
       dut_write("INTR_STATE", 32'h0000_7FFF);
-      dut_write("TARGET_ACK_CTRL", 32'h8000_0000 | uvm_reg_data_t'(n));
       w = i2c_ext_wr_seq::type_id::create($sformatf("wr_%0d", n));
       w.addr = 10'h050;
       for (int i = 0; i < 4; i++) w.payload.push_back(8'h10 + i[7:0]);
-      w.stop_after = 1'b0;
-      w.start(vsqr.ctrl_sqr);
-      wait_clocks(50);
+      w.stop_after = 1'b1;
+      fork
+        w.start(vsqr.ctrl_sqr);
+        begin
+          wait_reg_bit("STATUS", 10, 3000, stretch_found);
+          if (!stretch_found) `uvm_error("ACK_CTRL", "target never entered ACK-control stretch")
+          else dut_write("TARGET_ACK_CTRL", uvm_reg_data_t'(n));
+          wait_reg_bit("STATUS", 10, 3000, stretch_found);
+          if (!stretch_found) `uvm_error("ACK_CTRL", $sformatf("target did not re-enter ACK-control stretch after %0d credits", n))
+          else dut_write("TARGET_ACK_CTRL", 32'h8000_0000);
+        end
+      join
       dut_read("TARGET_NACK_COUNT", v);
       if (v[7:0] < 1)
         `uvm_error("ACK_CTRL", $sformatf("nack after %0d bytes: TARGET_NACK_COUNT is 0", n))
       else
         `uvm_info("ACK_CTRL", $sformatf("nack after %0d bytes -> TARGET_NACK_COUNT=%0d", n, v[7:0]), UVM_LOW)
-      dut_write("FIFO_CTRL", 32'h1);     // clear RX between runs
+      dut_write("FIFO_CTRL", 32'h80);    // clear ACQ between runs
+      wait_clocks(4);
     end
     dut_write("TARGET_ACK_CTRL", 32'h0);
   endtask
@@ -1136,17 +1167,31 @@ class i2c_tx_stretch_ctrl_test extends i2c_base_test;
   virtual task run_scenario();
     i2c_ext_rd_seq rd;
     uvm_reg_data_t v;
+    bit pending_found;
 
     rd = i2c_ext_rd_seq::type_id::create("tx_stretch_rd");
     rd.addr = 10'h050;
     rd.n    = 1;
-    rd.start(vsqr.ctrl_sqr);
-    wait_clocks(100);
+    fork
+      rd.start(vsqr.ctrl_sqr);
+      begin
+        // TX_STRETCH_CTRL gates the first read byte on TARGET_EVENTS.TX_PENDING.
+        // Service the event by loading one byte, then acknowledge the event.
+        wait_reg_bit("TARGET_EVENTS", 0, 3000, pending_found);
+        if (!pending_found) begin
+          `uvm_error("TX_STRETCH", "TARGET_EVENTS.TX_PENDING was not set")
+        end else begin
+          dut_write("TXDATA", 32'h0000_005A);
+          dut_write("TARGET_EVENTS", 32'h1);
+        end
+      end
+    join
 
-    dut_read("INTR_STATE", v);
-    if (v[10] !== 1'b1)
-      `uvm_error("TX_STRETCH", $sformatf("tx_stretch (INTR_STATE[10]) not set with an empty TX FIFO: 0x%08h", v))
-    dut_write("INTR_STATE", 32'h0000_7FFF);
+    if (rd.got.size() != 1 || rd.got[0] !== 8'h5A)
+      `uvm_error("TX_STRETCH", $sformatf("stretched read returned %p, expected one 0x5A byte", rd.got))
+    dut_read("TARGET_EVENTS", v);
+    if (v[0] !== 1'b0)
+      `uvm_error("TX_STRETCH", $sformatf("TX_PENDING was not cleared after servicing it: TARGET_EVENTS=0x%08h", v))
   endtask
 endclass
 
@@ -1209,8 +1254,10 @@ class i2c_rx_overflow_test extends i2c_base_test;
     i2c_ctrl_read_vseq r;
 
     r = i2c_ctrl_read_vseq::type_id::create("ovf_rd");
-    r.tgt_addr  = 7'h50;
-    r.num_bytes = 66;
+    r.tgt_addr           = 7'h50;
+    r.num_bytes          = 66;
+    r.expected_rx_level  = 64;
+    r.drain_rx           = 1'b0; // leave the full FIFO intact for the overflow checks below
     r.start(vsqr);
     wait_clocks(100);
 
@@ -1368,7 +1415,8 @@ class i2c_sda_unstable_test extends i2c_base_test;
               v, v[8]), UVM_LOW)
 
     // still functional? Target writes are recorded in ACQ, not HOST RX.
-    dut_write("FIFO_CTRL", 32'h4);
+    dut_write("FIFO_CTRL", 32'h80);    // ACQRST is bit 7
+    wait_clocks(4);
     dut_write("INTR_STATE", 32'h0000_7FFF);
     w = i2c_ext_wr_seq::type_id::create("after_glitch");
     w.addr = 10'h050;
@@ -1462,7 +1510,7 @@ class i2c_filter_test extends i2c_base_test;
 
     dut_write("CTRL", 32'h0);
     for (int f = 0; f < 4; f++) begin
-      dut_write("EXT_CTRL", uvm_reg_data_t'(f + 1));    // filter_sel
+      dut_write("EXT_CTRL", uvm_reg_data_t'((f + 1) << 2)); // filter_sel is [4:2]
       wait_clocks(4);
 
       // short pulse: SDA low for 1 cycle, well inside the filter window

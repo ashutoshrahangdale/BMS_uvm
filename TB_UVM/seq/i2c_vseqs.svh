@@ -107,6 +107,8 @@ class i2c_ctrl_read_vseq extends i2c_base_vseq;
   rand bit [6:0]  tgt_addr = 7'h50;
   rand int unsigned num_bytes = 4;
   bit [7:0]       expected[$];     // empty = do not compare values
+  bit             drain_rx = 1'b1;  // false for overflow tests that inspect a full FIFO
+  int             expected_rx_level = -1; // -1: require at least num_bytes
 
   function new(string name = "i2c_ctrl_read_vseq");
     super.new(name);
@@ -131,17 +133,24 @@ class i2c_ctrl_read_vseq extends i2c_base_vseq;
     wait_controller_idle(idle_poll_limit, ok);
 
     ral_rd("HOST_FIFO_STATUS", v);
-    if (v[27:16] < num_bytes)
+    if (expected_rx_level >= 0) begin
+      if (v[27:16] != expected_rx_level)
+        `uvm_error("VSEQ", $sformatf("RX FIFO level %0d after a %0d-byte read, expected %0d",
+                   v[27:16], num_bytes, expected_rx_level))
+    end else if (v[27:16] < num_bytes) begin
       `uvm_error("VSEQ", $sformatf("RX FIFO holds %0d bytes after a %0d-byte read",
                  v[27:16], num_bytes))
+    end
 
-    for (int i = 0; i < num_bytes; i++) begin
-      pop_rx(d);
-      if (expected.size() > i && d !== expected[i])
-        `uvm_error("VSEQ", $sformatf("read byte %0d = 0x%02h, expected 0x%02h",
-                   i, d, expected[i]))
-      else
-        `uvm_info("VSEQ", $sformatf("read byte %0d = 0x%02h", i, d), UVM_MEDIUM)
+    if (drain_rx) begin
+      for (int i = 0; i < num_bytes; i++) begin
+        pop_rx(d);
+        if (expected.size() > i && d !== expected[i])
+          `uvm_error("VSEQ", $sformatf("read byte %0d = 0x%02h, expected 0x%02h",
+                     i, d, expected[i]))
+        else
+          `uvm_info("VSEQ", $sformatf("read byte %0d = 0x%02h", i, d), UVM_MEDIUM)
+      end
     end
   endtask
 endclass
@@ -246,25 +255,39 @@ class i2c_fmt_illegal_vseq extends i2c_base_vseq;
     ral_wr("INTR_STATE", 32'h0000_7FFF);
     enable_controller(1);
 
-    // N1: START=1 together with READB=1
-    e = '{nakok:0, rcont:0, readb:1, stop:1, start:1, fbyte:{tgt_addr, 1'b1}};
+    // N1: START=1 together with READB=1. Use an address that does not match
+    // the external target so the malformed command halts at the address phase
+    // instead of cascading into an unbounded read.
+    e = '{nakok:0, rcont:0, readb:1, stop:1, start:1, fbyte:8'hAB};
     push_fmt(e);
     wait_cycles(200);
 
     ral_rd("STATUS", v);
-    `uvm_info("VSEQ", $sformatf("after the N1 encoding: STATUS=0x%08h (HOSTIDLE=%0b) -- recorded, not asserted",
+    `uvm_info("VSEQ", $sformatf("after the N1 encoding: STATUS=0x%08h (HOSTIDLE=%0b)",
               v, v[3]), UVM_LOW)
+    ral_rd("INTR_STATE", v);
+    if (v[4] !== 1'b1)
+      `uvm_error("VSEQ", $sformatf("malformed START/READB did not produce the expected NACK halt: INTR_STATE=0x%08h", v))
 
-    // recovery: FMT reset + clear every latch, then a legal transfer
+    // Recovery from NACK_HOLD requires FMTRST -> W1C -> {NAKOK, STOP}.
     ral_wr("FIFO_CTRL", 32'h2);              // FMTRST
     ral_wr("INTR_STATE", 32'h0000_7FFF);
+    e = '{nakok:1, rcont:0, readb:0, stop:1, start:0, fbyte:8'h00};
+    push_fmt(e);
+    wait_controller_idle(poll_cycles, ok);
+    if (!ok) begin
+      `uvm_error("VSEQ", "the NAKOK/STOP recovery entry did not return HOSTIDLE")
+      return;
+    end
+
+    // Then prove a legal transfer works after recovery.
     cmd_start_write(tgt_addr);
     cmd_write_byte(8'h5A, .stop(1'b1));
     wait_controller_idle(poll_cycles, ok);
     if (!ok)
-      `uvm_error("VSEQ", "the DUT did not recover from the N1 encoding: a legal transfer afterwards never completed")
+      `uvm_error("VSEQ", "the DUT did not complete a legal transfer after N1 recovery")
     else
-      `uvm_info("VSEQ", "recovered from N1: a legal transfer after FMTRST + W1C completes", UVM_LOW)
+      `uvm_info("VSEQ", "recovered from N1: legal transfer completed after FMTRST + W1C + NAKOK/STOP", UVM_LOW)
   endtask
 endclass
 
