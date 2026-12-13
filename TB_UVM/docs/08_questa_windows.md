@@ -19,7 +19,7 @@ the exact fix for each, and §8 tells you what to send me if one isn't there.
 |---|---|---|
 | QuestaSim **10.7c or newer** | it ships the UVM **1.2** sources under `<install>\verilog_src\uvm-1.2\src`. Older installs carry UVM 1.1d, which this environment does not target. | `vlog -version` |
 | a licence for `vsim` | compiling needs no licence; simulating does | `vsim -c -do "quit -f"` |
-| C++11-capable MinGW g++ (or a matching UVM 1.2 DPI DLL) | builds UVM 1.2's `uvm_dpi.dll`; compiler is found on `PATH` or set with `UVM_DPI_COMPILER`. The bundled Questa GCC 4.2.1 is too old for the regex shim. | `where g++` and `g++ --version` |
+| C++11-capable MinGW g++ plus `gendef`/`dlltool` (or a matching UVM 1.2 DPI DLL) | builds UVM 1.2's `uvm_dpi.dll`; tools are found on `PATH` or set up from MSYS2 UCRT64. The bundled Questa GCC 4.2.1 is too old for the regex shim. | `where g++`, `where gendef`, `where dlltool` |
 | nothing else | no GNU make, bash, Python, or Perl required; `regress.bat` uses Windows PowerShell | — |
 
 The testbench is UVM 1.2 / IEEE 1800-2012. VCS works too
