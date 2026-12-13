@@ -13,7 +13,7 @@ number that is an *RTL measurement* comes from `docs/01_rtl_analysis.md` and
 
 | File | Contents |
 |------|----------|
-| `seq/i2c_virtual_sequencer.svh` | `i2c_virtual_sequencer`: holds `apb_sqr`, `ctrl_sqr`, `tgt_sqr`, `ral`, `cfg`, `apb_vif`; `bind_handles()` wires them from the test's `connect_phase`. |
+| `seq/i2c_virtual_sequencer.svh` | `i2c_virtual_sequencer`: holds `apb_sqr`, `ctrl_sqr`, `tgt_sqr`, `ral`, `cfg`, `sb`, `apb_vif`; `bind_handles()` wires them from the test's `connect_phase`. |
 | `seq/i2c_base_vseq.svh` | `i2c_base_vseq`: `p_sequencer` declaration, `require_apb/ctrl/tgt/ral` guards, `wait_pclk`, `wait_us`, `poll_until`, `write_reg/read_reg`, `push_fmt`, `cmd_*` builders, `expect_no_irq`. |
 | `seq/i2c_vseqs.svh` | 11 scenario vseqs (`i2c_smoke_vseq`, `i2c_loopback_vseq`, `i2c_host_wr_vseq`, `i2c_host_rd_vseq`, `i2c_rep_start_vseq`, `i2c_target_wr_vseq`, `i2c_target_rd_vseq`, `i2c_nack_vseq`, `i2c_timeout_vseq`, `i2c_recovery_vseq`, `i2c_random_vseq`), the two wrapper sequences `i2c_ext_wr_seq` / `i2c_ext_rd_seq`, the APB corner sequences (`apb_unmapped_seq`, `apb_high_addr_seq`, `apb_misaligned_seq`, `apb_backtoback_seq`, `apb_random_seq`) and `fmt_to_bits()`. |
 | `test/i2c_base_test.svh` | `i2c_base_test`: vifs (`apb_vif`, `i2c_vif`, `rst_vif`, optional `ctl_vif`), the `configure_*` hooks, `dut_read/dut_write`, `apb_write_raw/apb_read_raw`, `push_fmt_cmd`, `dut_pop_rx`, `wait_clocks`, objection handling, PASS/FAIL `report_phase`. |

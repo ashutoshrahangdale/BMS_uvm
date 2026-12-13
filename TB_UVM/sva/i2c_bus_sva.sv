@@ -86,12 +86,17 @@ module i2c_bus_sva (
                                (u_core.sda_in_raw === u_core.sda_pad_o))
     else $error("BUS_SVA: line loopback did not isolate the pad input");
 
-  // A busy bus must never report free while SCL is being held low.
+  // bus_free is registered by the bus monitor. Once monitoring has been
+  // active for a cycle, a sampled low SCL must be reflected as busy on the
+  // following clock, not in the same sample. The $past guard excludes the
+  // monitor-enable transition, whose initialization intentionally sets its
+  // initial free/busy state from the host/target enables.
   A_BUSY_WHILE_SCL_LOW : assert property (
     @(posedge pclk) disable iff (!presetn)
-      (u_core.ctrl_multi_controller_monitor_en_i && (u_core.scl_flt === 1'b0))
-        |-> (u_core.bus_free === 1'b0))
-    else $error("BUS_SVA: bus reported free while SCL is low");
+      (u_core.ctrl_multi_controller_monitor_en_i &&
+       $past(u_core.ctrl_multi_controller_monitor_en_i) &&
+       (u_core.scl_flt === 1'b0)) |=> (u_core.bus_free === 1'b0))
+    else $error("BUS_SVA: bus did not report busy one cycle after SCL went low");
 
   //=============================================================== cover bins
   C_START_ON_PADS : cover property (@(posedge pclk) disable iff (!presetn)

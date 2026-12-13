@@ -93,7 +93,7 @@ class i2c_base_test extends uvm_test;
   function void connect_phase(uvm_phase phase);
     super.connect_phase(phase);
     if (vsqr == null) `uvm_fatal("TEST", "virtual sequencer was not created")
-    vsqr.bind_handles(env.apb_sqr, env.ctrl_sqr, env.tgt_sqr, env.ral, cfg, apb_vif);
+    vsqr.bind_handles(env.apb_sqr, env.ctrl_sqr, env.tgt_sqr, env.ral, cfg, env.sb, apb_vif);
     if (env.apb_sqr  == null) `uvm_fatal("TEST", "the APB sequencer was not created")
     if (env.ral      == null) `uvm_info("TEST", "running without the register model (cfg.has_ral=0)",
                                         UVM_MEDIUM)

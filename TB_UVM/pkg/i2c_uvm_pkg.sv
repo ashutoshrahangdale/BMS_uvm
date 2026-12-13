@@ -3,9 +3,9 @@
 //
 // Compilation order is dependency order and is enforced here:
 //   types -> transaction items -> APB agent -> I2C bus agents -> RAL model
-//         + adapter/predictor -> sequences -> reference models -> scoreboard
-//         -> coverage -> env -> virtual sequencer -> virtual sequences
-//         -> base test -> the 37 tests
+//         -> env config/reference models/scoreboard -> sequences -> coverage
+//         -> env -> virtual sequencer -> virtual sequences -> base test
+//         -> the 37 tests
 //
 // Batch status: docs/00_manifest.md.  Every `include below resolves to a file
 // present in this delivery.
@@ -44,6 +44,16 @@ package i2c_uvm_pkg;
   `include "i2c_reg_model.svh"
   `include "i2c_reg_adapter.svh"
 
+  //--------------------------------------------------------------- BATCH 4/5
+  // Configuration, reference models, and checking. These are available to
+  // sequences so directed backdoor tests can keep the independent scoreboard
+  // synchronized with intentional HDL deposits.
+  `include "i2c_env_cfg.svh"
+  `include "i2c_fifo_ref_model.svh"
+  `include "i2c_ctrl_ref_model.svh"
+  `include "i2c_tgt_ref_model.svh"
+  `include "i2c_scoreboard.svh"
+
   //-------------------------------------------------------------- sequences
   `include "apb_sequences.svh"
   `include "i2c_controller_sequences.svh"
@@ -51,12 +61,7 @@ package i2c_uvm_pkg;
   `include "i2c_reg_sequences.svh"
 
   //--------------------------------------------------------------- BATCH 4/5
-  // Reference models, checking, coverage, environment
-  `include "i2c_env_cfg.svh"
-  `include "i2c_fifo_ref_model.svh"
-  `include "i2c_ctrl_ref_model.svh"
-  `include "i2c_tgt_ref_model.svh"
-  `include "i2c_scoreboard.svh"
+  // Coverage and environment
   `include "i2c_coverage.svh"
   `include "i2c_env.svh"
 

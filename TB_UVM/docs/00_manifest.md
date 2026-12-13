@@ -117,7 +117,7 @@ Decisions taken in this batch:
 
 | File | Lines | Contents |
 |---|---|---|
-| `seq/i2c_virtual_sequencer.svh` | 74 | `i2c_virtual_sequencer`: `apb_sqr` / `ctrl_sqr` / `tgt_sqr` / `ral` / `cfg` / `apb_vif`, wired by `bind_handles()` from the test's `connect_phase` (not from its own `build_phase` — see `docs/03_validation_log.md` §V11 item 6). |
+| `seq/i2c_virtual_sequencer.svh` | 74 | `i2c_virtual_sequencer`: `apb_sqr` / `ctrl_sqr` / `tgt_sqr` / `ral` / `cfg` / `sb` / `apb_vif`, wired by `bind_handles()` from the test's `connect_phase` (not from its own `build_phase` — see `docs/03_validation_log.md` §V11 item 6). |
 | `seq/i2c_base_vseq.svh` | 267 | `i2c_base_vseq`: `p_sequencer` declaration, `require_*` guards, clock/time waits, register helpers, FMT command builders, `expect_no_irq`. |
 | `seq/i2c_vseqs.svh` | 575 | 11 scenario virtual sequences; `i2c_ext_wr_seq` / `i2c_ext_rd_seq` (deterministic payload wrappers); 5 APB corner sequences (unmapped, high address, misaligned, back-to-back, random); `fmt_to_bits()`. |
 | `test/i2c_base_test.svh` | 206 | `i2c_base_test`: 4 vifs (one optional), `configure_cfg` / `configure_dut` / `run_scenario` hooks, `dut_read` / `dut_write`, `apb_write_raw` / `apb_read_raw`, `push_fmt_cmd`, `dut_pop_rx`, `wait_clocks`, objection policy, PASS/FAIL `report_phase`. |
