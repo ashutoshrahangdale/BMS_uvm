@@ -20,9 +20,9 @@ class apb_base_seq extends uvm_sequence #(apb_seq_item);
   endfunction
 
   //--------------------------------------------------------------- write helper
-  task automatic do_write(bit [11:0] a, bit [31:0] d,
-                          bit [3:0] s = 4'hF, int unsigned idle = 0,
-                          output bit slverr = 1'b0);
+  task automatic do_write(input bit [11:0] a, input bit [31:0] d,
+                          input bit [3:0] s, input int unsigned idle,
+                          output bit slverr);
     apb_seq_item tr;
     tr = apb_seq_item::type_id::create("apb_wr");
     start_item(tr);
@@ -36,8 +36,8 @@ class apb_base_seq extends uvm_sequence #(apb_seq_item);
   endtask
 
   //---------------------------------------------------------------- read helper
-  task automatic do_read(bit [11:0] a, output bit [31:0] d,
-                         int unsigned idle = 0, output bit slverr = 1'b0);
+  task automatic do_read(input bit [11:0] a, output bit [31:0] d,
+                         input int unsigned idle, output bit slverr);
     apb_seq_item tr;
     tr = apb_seq_item::type_id::create("apb_rd");
     start_item(tr);

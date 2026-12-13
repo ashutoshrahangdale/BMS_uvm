@@ -69,13 +69,10 @@ class i2c_reg extends uvm_reg;
     get_fields(existing);
     if (!has_field(existing, f)) add_field(f);
     if (hdl != "") begin
-      // The slice is attached to the FIELD, not to the register: each field of
-      // this design maps to one whole `output reg` of i2c_reg_top.v, so the
-      // slice offset inside the signal is always 0.  UVM composes the register
-      // value from the field paths and each field's lsb position, which is the
-      // only unambiguous interpretation for registers like CTRL or TARGET_ID
-      // whose fields live at unrelated bit positions.
-      f.add_hdl_path_slice(hdl, 0, size);
+      // Each field is stored in its own RTL signal.  Register-level HDL path
+      // slices map that signal into the matching model bit range; start a new
+      // path list for the first slice, then append subsequent field slices.
+      this.add_hdl_path_slice(hdl, lsb, size, (hdl_path_of.num() == 0));
       hdl_path_of[name] = hdl;
     end
     return f;
@@ -157,7 +154,6 @@ class i2c_reg_block extends uvm_reg_block;
     r = i2c_reg::type_id::create(name);
     if (r == null) `uvm_fatal("RAL", {"cannot create register ", name})
     r.configure(this, null, "");
-    r.build();
     default_map.add_reg(r, offset, "RW");
     reg_names.push_back(name);
     reg_offsets[name] = offset;
@@ -183,8 +179,7 @@ class i2c_reg_block extends uvm_reg_block;
     uvm_reg_data_t v;
     r = get_i2c_reg(name);
     if (r == null) return 32'h0;
-    v = 32'h0;
-    r.get_reset(v);
+    v = r.get_reset();
     return v;
   endfunction
 
