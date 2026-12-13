@@ -42,8 +42,9 @@ questa\win\coverage.bat                  :: coverage reports (after compile.bat 
 ```
 
 `run_windows.bat` and everything under `questa\win\` discover QuestaSim and
-the UVM 1.2 sources themselves, compile UVM from source, and decide PASS/FAIL
-from the UVM report line rather than from `vsim`'s exit code. Full manual,
+the UVM 1.2 macro sources, use Questa's precompiled `mtiUvm` library for the
+package and DPI support, and decide PASS/FAIL from the UVM report line rather
+than from `vsim`'s exit code. Full manual,
 troubleshooting table and expected first-run errors:
 **`docs/08_questa_windows.md`** (one-page version:
 `questa\win\README.txt`).

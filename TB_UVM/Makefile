@@ -38,18 +38,11 @@ endif
 
 RUN_ARGS ?=
 
-# UVM: compile the 1.2 sources shipped with Questa when they are there, else
-# assume the precompiled mtiUvm library (set UVM_SRC to override).
-UVM_PKG_SV := $(wildcard $(UVM_SRC)/uvm_pkg.sv)
-ifeq ($(UVM_PKG_SV),)
-UVM_STEP    := @echo "UVM: using the precompiled library (-L mtiUvm)"
+# Use Questa's precompiled UVM 1.2 package so its DPI functions are available.
+# The source directory is still used for uvm_macros.svh during TB compilation.
+UVM_STEP    := @echo "UVM: using the precompiled library (-L mtiUvm) with DPI support"
 UVM_LIB_OPT := -L mtiUvm
-UVM_INCDIR  :=
-else
-UVM_STEP    := $(VLOG) -sv -mfcu -work $(WORK) +incdir+$(UVM_SRC) $(UVM_PKG_SV) -l $(LOG_DIR)/vlog_uvm.log
-UVM_LIB_OPT :=
-UVM_INCDIR  := +incdir+$(UVM_SRC)
-endif
+UVM_INCDIR  := $(if $(wildcard $(UVM_SRC)/uvm_macros.svh),+incdir+$(UVM_SRC),)
 
 .PHONY: all dirs compile run gui wave regress coverage clean help
 all: compile run
@@ -66,14 +59,14 @@ compile: dirs
 
 #-------------------------------------------------------------------------- run
 run: dirs
-	$(VSIM) -c -work $(WORK) -l $(LOG_DIR)/$(UVM_TEST)__seed$(SEED).log \
+	$(VSIM) -c -work $(WORK) $(UVM_LIB_OPT) -voptargs=+acc -suppress 10587 -l $(LOG_DIR)/$(UVM_TEST)__seed$(SEED).log \
 	  +UVM_TESTNAME=$(UVM_TEST) +UVM_VERBOSITY=$(VERBOSITY) \
 	  -sv_seed $(SEED) $(RUN_ARGS) work.i2c_tb_top \
 	  -do "onerror {quit -f -code 1}; run -all; quit -f"
 
 # ------------------------------------------------------- waveform (GUI + WLF)
 gui: dirs
-	$(VSIM) -gui -work $(WORK) -wlf $(WAVE_DIR)/$(UVM_TEST).wlf \
+	$(VSIM) -gui -work $(WORK) $(UVM_LIB_OPT) -voptargs=+acc -suppress 10587 -wlf $(WAVE_DIR)/$(UVM_TEST).wlf \
 	  +UVM_TESTNAME=$(UVM_TEST) +UVM_VERBOSITY=$(VERBOSITY) \
 	  -sv_seed $(SEED) +WAVE $(RUN_ARGS) work.i2c_tb_top \
 	  -do "add wave -r /*; run -all"
@@ -82,7 +75,7 @@ wave: gui
 
 # --------------------------------------------------------------- batch + VCD
 vocd: dirs
-	$(VSIM) -c -work $(WORK) +WAVE \
+	$(VSIM) -c -work $(WORK) $(UVM_LIB_OPT) -voptargs=+acc -suppress 10587 +WAVE \
 	  +UVM_TESTNAME=$(UVM_TEST) +UVM_VERBOSITY=$(VERBOSITY) \
 	  -sv_seed $(SEED) $(RUN_ARGS) work.i2c_tb_top \
 	  -do "run -all; quit -f"

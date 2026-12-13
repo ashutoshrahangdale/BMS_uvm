@@ -15,7 +15,7 @@
     setup_env.bat also searches C:\questasim64_*, C:\questa_* and
     %ProgramFiles%\questa* by itself.
 
- 2. COMPILE  (RTL + UVM + testbench, ~1-2 minutes)
+ 2. COMPILE  (RTL + testbench against Questa's precompiled UVM, ~1-2 minutes)
        compile.bat
 
     Expected last lines:
@@ -56,7 +56,7 @@
 -------------------------------------------------------------------------------
  FILES IN THIS FOLDER
    setup_env.bat   finds QuestaSim + UVM, sets TB_ROOT/UVM_SRC (called by all)
-   compile.bat     vlib + vlog UVM + RTL + TB            [optional: COVER]
+   compile.bat     vlib + precompiled UVM + vlog RTL/TB   [optional: COVER]
    run.bat         one test, batch or GUI                [test seed MODE pclk COVER]
    regress.bat     tests.list matrix -> logs\regress_summary.csv
    regress.ps1     the PowerShell behind regress.bat
@@ -71,8 +71,8 @@
    "my change did nothing".
  * -mfcu is not optional: the five interfaces are declared in $unit and used by
    the package and the top, so they must be one compilation unit.
- * UVM is compiled from source into work\, so there is no -L mtiUvm and no
-   precompiled-UVM version mismatch.
+ * UVM uses Questa's precompiled mtiUvm library, which supplies the matching
+   DPI implementations required by UVM runtime helpers and backdoor access.
  * +PCLK_MHZ=<n> is a runtime plusarg; the matrix sweeps 25/50/100/200 MHz.
  * The pass criterion is the line the base test prints
        *** <test> : PASS (0 UVM_ERROR, 0 UVM_FATAL) ***

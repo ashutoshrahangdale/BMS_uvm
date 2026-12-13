@@ -10,8 +10,8 @@ rem  Sets in the caller's environment:
 rem      TB_ROOT      absolute path of TB_UVM
 rem      QUESTA_HOME  install root, only if it had to be discovered
 rem      UVM_SRC      folder with uvm_macros.svh  (used as +incdir+)
-rem      UVM_PKG      folder with uvm_pkg.sv      (compiled when found)
-rem      UVM_LIB_OPT  "-L mtiUvm" when there is no UVM source to compile
+rem      UVM_PKG      folder with uvm_pkg.sv      (used for include files)
+rem      UVM_LIB_OPT  "-L mtiUvm" for Questa's precompiled UVM + DPI support
 rem  Never changes the current directory.  Does not require a licence.
 rem ===========================================================================
 set "TB_ROOT=%~dp0..\.."
@@ -58,9 +58,9 @@ if not defined UVM_PKG for /f "delims=" %%V in ('where vlog 2^>nul') do call :pr
 if not defined UVM_PKG if defined QUESTA_HOME call :probe_uvm "%QUESTA_HOME%\..\verilog_src\uvm-1.2\src"
 if not defined UVM_PKG for /d %%D in ("C:\questasim64_*") do call :probe_uvm "%%~D\verilog_src\uvm-1.2\src"
 
-if defined UVM_PKG goto :summary
 set "UVM_LIB_OPT=-L mtiUvm"
-echo [setup_env] WARNING: uvm_pkg.sv not found -- falling back to the precompiled library ^(-L mtiUvm^).
+if defined UVM_PKG goto :summary
+echo [setup_env] WARNING: uvm_pkg.sv source not found; using precompiled library ^(-L mtiUvm^).
 echo [setup_env]          If vlog then complains about uvm_macros.svh, set UVM_SRC by hand:
 echo [setup_env]              set UVM_SRC=C:\questasim64_xxxx.x\verilog_src\uvm-1.2\src
 

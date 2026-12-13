@@ -1,6 +1,6 @@
 @echo off
 rem ===========================================================================
-rem  compile.bat [COVER] -- create work/, compile UVM + RTL + TB.
+rem  compile.bat [COVER] -- create work/, use precompiled UVM + compile RTL/TB.
 rem
 rem      compile.bat            normal build
 rem      compile.bat COVER      build with code coverage  (+cover=bcesxf)
@@ -25,20 +25,9 @@ vlib work
 if errorlevel 1 ( echo [compile] ERROR: vlib work failed & exit /b 1 )
 
 rem ---- 1. UVM 1.2 -----------------------------------------------------------
-rem  Questa compiles UVM from source by default: no -L mtiUvm, no licence, and
-rem  the same UVM the tests were written against (1.2, not 1.1d).
-if defined UVM_PKG (
-    echo == [1/3] UVM 1.2 from %UVM_PKG%
-    vlog -sv -mfcu -work work +incdir+"%UVM_PKG%" "%UVM_PKG%\uvm_pkg.sv" -l logs\vlog_uvm.log
-    if errorlevel 1 (
-        echo [compile] ERROR: UVM compile failed.  Read logs\vlog_uvm.log
-        echo [compile]        If it says "Failed to find uvm_pkg", the install has no
-        echo [compile]        UVM sources; use a QuestaSim 10.7c+ install.
-        exit /b 1
-    )
-) else (
-    echo == [1/3] UVM 1.2: precompiled library mtiUvm
-)
+rem  Use Questa's precompiled UVM library: it includes the DPI implementation
+rem  needed by UVM command-line processing, regex helpers, and HDL backdoors.
+echo == [1/3] UVM 1.2: precompiled library mtiUvm
 
 rem ---- 2. RTL (Verilog-2001 as delivered, unmodified) -----------------------
 echo == [2/3] RTL
