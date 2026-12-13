@@ -672,7 +672,13 @@ for sw in switches:
     else:
         bad(f"cfg.{sw} is declared but never used by the environment")
 
-# (7) the two self-sampled coverage groups must be sampled somewhere
+# (7) a RAL frontdoor map must be bound to the typed bus sequencer and adapter
+if re.search(r"ral\.default_map\.set_sequencer\(\s*apb_h\.sqr\s*,\s*adapter\s*\)", env_txt):
+    ok("RAL default map is bound to the APB sequencer and adapter")
+else:
+    bad("RAL default map is not bound to the APB sequencer and adapter")
+
+# (8) the two self-sampled coverage groups must be sampled somewhere
 for api in ("sample_interrupt", "sample_feature", "sample_error"):
     if re.search(r"function void %s\(" % api, cov_txt):
         ok(f"coverage API {api}() exists for the tests to call")
