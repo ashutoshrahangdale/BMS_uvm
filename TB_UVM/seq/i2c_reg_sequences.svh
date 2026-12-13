@@ -514,7 +514,7 @@ endclass
 //    Uses uvm_hdl_read / uvm_hdl_deposit on the *field* signals recorded in the
 //    model instead of uvm_reg::poke(), so a path can be checked individually
 //    and a missing path degrades to a documented skip instead of a fatal.
-//    Requires the DUT hierarchy to be visible (Questa: -voptargs=+acc,
+//    Requires the DUT hierarchy to be visible (Questa: -access +rwc,
 //    VCS: -debug_access+all -- both are in the run scripts).
 //=============================================================================
 class i2c_ral_backdoor_seq extends i2c_ral_base_seq;

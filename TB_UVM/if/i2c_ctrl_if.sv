@@ -7,22 +7,15 @@
 
 interface i2c_ctrl_if (input logic clk, input logic presetn);
 
-  logic [14:0] intr;
-  logic        intr_combined;
-  logic        dma_tx_req;
-  logic        dma_rx_req;
+  wire [14:0] intr;
+  wire        intr_combined;
+  wire        dma_tx_req;
+  wire        dma_rx_req;
 
   clocking mon_cb @(posedge clk);
     default input #1step;
     input intr, intr_combined, dma_tx_req, dma_rx_req;
   endclocking
-
-  initial begin
-    intr          = 15'd0;
-    intr_combined = 1'b0;
-    dma_tx_req    = 1'b0;
-    dma_rx_req    = 1'b0;
-  end
 
   //--------------------------------------------------------------- assertions
   // intr_combined_o is a pure OR reduction of the masked interrupt vector.

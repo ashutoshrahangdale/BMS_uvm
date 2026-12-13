@@ -25,7 +25,7 @@ class i2c_env_cfg extends uvm_object;
   bit has_ctrl_agent   = 1'b0;   // external I2C controller (drives the bus)
   bit has_tgt_agent    = 1'b1;   // external I2C target (answers the bus)
   bit has_bus_monitor  = 1'b1;   // passive bus decoder
-  bit has_probe_monitor= 1'b1;   // internal signal snapshot (needs +acc)
+  bit has_probe_monitor= 1'b1;   // internal signal snapshot (needs read access)
 
   //---------------------------------------------------------------- checkers
   bit has_scoreboard   = 1'b1;

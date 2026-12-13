@@ -18,9 +18,9 @@ mkdir -p logs waves
 [ -d work ] || vlib work
 
 vlog -sv -work work -f rtl.f -l logs/vlog_rtl.log
-vlog -sv -work work -f tb.f  -l logs/vlog_tb.log
+vlog -sv -mfcu -cuname i2c_uvm_tb -work work -f tb.f  -l logs/vlog_tb.log
 
-vsim -c -work work \
+vsim -c -work work -access +rwc \
      -l "logs/${TEST}__seed${SEED}.log" \
      +UVM_TESTNAME="$TEST" +UVM_VERBOSITY="$VERBOSITY" \
      -sv_seed "$SEED" \

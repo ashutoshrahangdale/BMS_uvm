@@ -51,7 +51,7 @@ rem  package and the top module, so they must share one compilation unit.
 set "UVM_INCDIR="
 if defined UVM_SRC set UVM_INCDIR=+incdir+"%UVM_SRC%"
 echo == [3/3] testbench
-vlog -sv -mfcu -work work %COVER_OPT% %UVM_LIB_OPT% %UVM_INCDIR% ^
+vlog -sv -mfcu -cuname i2c_uvm_tb -work work %COVER_OPT% %UVM_LIB_OPT% %UVM_INCDIR% ^
      +incdir+if +incdir+env +incdir+seq +incdir+test +incdir+sva +incdir+pkg ^
      -f questa\win\tb.f -l logs\vlog_tb.log
 if errorlevel 1 (
