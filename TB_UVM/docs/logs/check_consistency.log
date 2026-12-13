@@ -1,0 +1,261 @@
+
+[1] DUT port map (top/i2c_tb_top.sv) vs rtl/i2c_apb_top.v
+  PASS  all 20 DUT ports are connected
+  PASS  no phantom port connections
+
+[2] hierarchical probe references exist in the RTL
+  PASS  probe path dut.u_core.fmt_lvl -> signal 'fmt_lvl' exists
+  PASS  probe path dut.u_core.rx_lvl -> signal 'rx_lvl' exists
+  PASS  probe path dut.u_core.tx_lvl -> signal 'tx_lvl' exists
+  PASS  probe path dut.u_core.acq_lvl -> signal 'acq_lvl' exists
+  PASS  probe path dut.u_core.u_fmt_fifo.full_o -> signal 'full_o' exists
+  PASS  probe path dut.u_core.u_fmt_fifo.empty_o -> signal 'empty_o' exists
+  PASS  probe path dut.u_core.u_rx_fifo.full_o -> signal 'full_o' exists
+  PASS  probe path dut.u_core.u_rx_fifo.empty_o -> signal 'empty_o' exists
+  PASS  probe path dut.u_core.u_tx_fifo.full_o -> signal 'full_o' exists
+  PASS  probe path dut.u_core.u_tx_fifo.empty_o -> signal 'empty_o' exists
+  PASS  probe path dut.u_core.u_acq_fifo.full_o -> signal 'full_o' exists
+  PASS  probe path dut.u_core.u_acq_fifo.empty_o -> signal 'empty_o' exists
+  PASS  probe path dut.u_core.u_controller.state_q -> signal 'state_q' exists
+  PASS  probe path dut.u_core.u_target.state_q -> signal 'state_q' exists
+  PASS  probe path dut.u_core.scl_flt -> signal 'scl_flt' exists
+  PASS  probe path dut.u_core.sda_flt -> signal 'sda_flt' exists
+  PASS  probe path dut.u_core.bus_free -> signal 'bus_free' exists
+
+[2b] hierarchical references in SVA / bound checks
+  PASS  all 42 hierarchical references in sva/*.sv resolve to real RTL signals
+
+[2c] bind files: port connections
+  PASS  3 bind instantiations connect real ports and real signals
+
+[3] include graph and incdirs
+  PASS  +incdir+if exists
+  PASS  +incdir+env exists
+  PASS  +incdir+seq exists
+  PASS  +incdir+test exists
+  PASS  +incdir+sva exists
+  PASS  +incdir+pkg exists
+  PASS  tb.f entry if/i2c_reset_if.sv exists
+  PASS  tb.f entry if/apb_if.sv exists
+  PASS  tb.f entry if/i2c_if.sv exists
+  PASS  tb.f entry if/i2c_ctrl_if.sv exists
+  PASS  tb.f entry if/i2c_probe_if.sv exists
+  PASS  tb.f entry sva/i2c_apb_sva.sv exists
+  PASS  tb.f entry sva/i2c_apb_bind.sv exists
+  PASS  tb.f entry sva/i2c_bus_sva.sv exists
+  PASS  tb.f entry sva/i2c_bus_bind.sv exists
+  PASS  tb.f entry sva/i2c_state_sva.sv exists
+  PASS  tb.f entry sva/i2c_state_bind.sv exists
+  PASS  tb.f entry pkg/i2c_uvm_pkg.sv exists
+  PASS  tb.f entry top/i2c_tb_top.sv exists
+  PASS  `include "uvm_macros.svh" is simulator/UVM-provided (skipped)
+  PASS  `include "i2c_uvm_types.svh" resolves
+  PASS  `include "i2c_item.svh" resolves
+  PASS  `include "i2c_agent_cfg.svh" resolves
+  PASS  `include "i2c_sequencers.svh" resolves
+  PASS  `include "apb_seq_item.svh" resolves
+  PASS  `include "apb_sequencer.svh" resolves
+  PASS  `include "apb_driver.svh" resolves
+  PASS  `include "apb_monitor.svh" resolves
+  PASS  `include "apb_agent.svh" resolves
+  PASS  `include "i2c_controller_agent.svh" resolves
+  PASS  `include "i2c_target_agent.svh" resolves
+  PASS  `include "i2c_bus_monitor.svh" resolves
+  PASS  `include "i2c_probe_monitor.svh" resolves
+  PASS  `include "i2c_ral_policy.svh" resolves
+  PASS  `include "i2c_reg_model.svh" resolves
+  PASS  `include "i2c_reg_adapter.svh" resolves
+  PASS  `include "apb_sequences.svh" resolves
+  PASS  `include "i2c_controller_sequences.svh" resolves
+  PASS  `include "i2c_target_sequences.svh" resolves
+  PASS  `include "i2c_reg_sequences.svh" resolves
+  PASS  `include "i2c_env_cfg.svh" resolves
+  PASS  `include "i2c_fifo_ref_model.svh" resolves
+  PASS  `include "i2c_ctrl_ref_model.svh" resolves
+  PASS  `include "i2c_tgt_ref_model.svh" resolves
+  PASS  `include "i2c_scoreboard.svh" resolves
+  PASS  `include "i2c_coverage.svh" resolves
+  PASS  `include "i2c_env.svh" resolves
+  PASS  `include "i2c_virtual_sequencer.svh" resolves
+  PASS  `include "i2c_base_vseq.svh" resolves
+  PASS  `include "i2c_vseqs.svh" resolves
+  PASS  `include "i2c_base_test.svh" resolves
+  PASS  `include "i2c_tests.svh" resolves
+
+[4] register offsets: i2c_uvm_types.svh vs rtl/i2c_reg_top.v
+  PASS  36 register offsets declared in i2c_uvm_types.svh
+  PASS  RTL read mux decodes 36 offsets
+  PASS  declared offsets == RTL decoded offsets
+  PASS  all 27 write-side-effect arms are declared registers
+
+[5] config_db key pairing: every required get has a set of the same type
+  PASS  required config_db<virtual apb_if> "apb_vif" has a setter
+  PASS  required config_db<i2c_ctrl_cfg> "cfg" has a setter
+  PASS  required config_db<i2c_tgt_cfg> "cfg" has a setter
+  PASS  required config_db<virtual i2c_if> "i2c_vif" has a setter
+  PASS  required config_db<virtual i2c_probe_if> "probe_vif" has a setter
+  PASS  required config_db<virtual i2c_reset_if> "rst_vif" has a setter
+  PASS  required config_db<virtual apb_if> "vif" has a setter
+  PASS  required config_db<virtual i2c_if> "vif" has a setter
+  PASS  required config_db<virtual i2c_probe_if> "vif" has a setter
+  PASS  optional config_db key "apb_vif" is set with a matching type
+  PASS  optional config_db key "cfg" is set with a matching type
+  PASS  optional config_db key "clk_period_ns" is set with a matching type
+  PASS  optional config_db key "ctl_vif" is set with a matching type
+  PASS  optional config_db key "enabled" is set with a matching type
+  PASS  optional config_db key "is_active" is set with a matching type
+  PASS  optional config_db key "pclk_period" is set with a matching type
+
+[6] class definitions vs references
+  PASS  type_id::create(apb_agent) has a class definition
+  PASS  type_id::create(apb_backtoback_seq) has a class definition
+  PASS  type_id::create(apb_driver) has a class definition
+  PASS  type_id::create(apb_high_addr_seq) has a class definition
+  PASS  type_id::create(apb_misaligned_seq) has a class definition
+  PASS  type_id::create(apb_monitor) has a class definition
+  PASS  type_id::create(apb_random_seq) has a class definition
+  PASS  type_id::create(apb_read_seq) has a class definition
+  PASS  type_id::create(apb_seq_item) has a class definition
+  PASS  type_id::create(apb_sequencer) has a class definition
+  PASS  type_id::create(apb_unmapped_seq) has a class definition
+  PASS  type_id::create(apb_write_seq) has a class definition
+  PASS  type_id::create(i2c_bus_monitor) has a class definition
+  PASS  type_id::create(i2c_controller_agent) has a class definition
+  PASS  type_id::create(i2c_controller_driver) has a class definition
+  PASS  type_id::create(i2c_cov_apb) has a class definition
+  PASS  type_id::create(i2c_cov_bus) has a class definition
+  PASS  type_id::create(i2c_cov_probe) has a class definition
+  PASS  type_id::create(i2c_coverage) has a class definition
+  PASS  type_id::create(i2c_ctrl_cfg) has a class definition
+  PASS  type_id::create(i2c_ctrl_rdwr_vseq) has a class definition
+  PASS  type_id::create(i2c_ctrl_read_vseq) has a class definition
+  PASS  type_id::create(i2c_ctrl_ref_model) has a class definition
+  PASS  type_id::create(i2c_ctrl_write_vseq) has a class definition
+  PASS  type_id::create(i2c_env) has a class definition
+  PASS  type_id::create(i2c_env_cfg) has a class definition
+  PASS  type_id::create(i2c_ext_rd_seq) has a class definition
+  PASS  type_id::create(i2c_ext_wr_seq) has a class definition
+  PASS  type_id::create(i2c_fifo_ref_model) has a class definition
+  PASS  type_id::create(i2c_fifo_vseq) has a class definition
+  PASS  type_id::create(i2c_fmt_illegal_vseq) has a class definition
+  PASS  type_id::create(i2c_intr_vseq) has a class definition
+  PASS  type_id::create(i2c_item) has a class definition
+  PASS  type_id::create(i2c_loopback_vseq) has a class definition
+  PASS  type_id::create(i2c_ovrd_vseq) has a class definition
+  PASS  type_id::create(i2c_probe_item) has a class definition
+  PASS  type_id::create(i2c_probe_monitor) has a class definition
+  PASS  type_id::create(i2c_prot_sweep_seq) has a class definition
+  PASS  type_id::create(i2c_ral_access_policy_seq) has a class definition
+  PASS  type_id::create(i2c_ral_backdoor_seq) has a class definition
+  PASS  type_id::create(i2c_ral_bit_bash_seq) has a class definition
+  PASS  type_id::create(i2c_ral_mirror_seq) has a class definition
+  PASS  type_id::create(i2c_ral_model_check_seq) has a class definition
+  PASS  type_id::create(i2c_ral_rd_seq) has a class definition
+  PASS  type_id::create(i2c_ral_reset_seq) has a class definition
+  PASS  type_id::create(i2c_ral_strobe_seq) has a class definition
+  PASS  type_id::create(i2c_ral_wr_seq) has a class definition
+  PASS  type_id::create(i2c_read_256_vseq) has a class definition
+  PASS  type_id::create(i2c_reg) has a class definition
+  PASS  type_id::create(i2c_reg_adapter) has a class definition
+  PASS  type_id::create(i2c_reg_block) has a class definition
+  PASS  type_id::create(i2c_reg_predictor) has a class definition
+  PASS  type_id::create(i2c_reg_vseq) has a class definition
+  PASS  type_id::create(i2c_scoreboard) has a class definition
+  PASS  type_id::create(i2c_sequencer_tgt) has a typedef definition
+  PASS  type_id::create(i2c_sequencer_xfer) has a typedef definition
+  PASS  type_id::create(i2c_target_agent) has a class definition
+  PASS  type_id::create(i2c_target_driver) has a class definition
+  PASS  type_id::create(i2c_tgt_cfg) has a class definition
+  PASS  type_id::create(i2c_tgt_cmd) has a class definition
+  PASS  type_id::create(i2c_tgt_ref_model) has a class definition
+  PASS  type_id::create(i2c_tgt_respond_vseq) has a class definition
+  PASS  type_id::create(i2c_virtual_sequencer) has a class definition
+  PASS  type_id::create(i2c_xfer) has a class definition
+
+[7] RAL model: registers, offsets, fields, masks, backdoor paths
+  PASS  36 registers created with mk_reg()
+  PASS  every register of the offset enum is modelled
+  PASS  all 36 register offsets are unique
+  PASS  107 fields parsed over 36 registers
+  PASS  every register has fields and no two fields overlap
+  PASS  field masks agree with readable_mask (29 registers) and writable_mask (17 registers)
+  PASS  STATUS reset is 0x0000033c (matches the simulated value)
+  PASS  VAL reset is 0xffffffff (matches the simulated value)
+  PASS  IP_VERSION reset is 0x49324301 (matches the simulated value)
+  PASS  all 45 backdoor paths exist as signals in i2c_reg_top.v
+  PASS  45 backdoor fields match their RTL signal width, reset value, and no signal is used twice
+  PASS  policy list no_reg_tests: 11 registers, all modelled
+  PASS  policy list no_bit_bash: 20 registers, all modelled
+  PASS  policy list no_reset_read: 2 registers, all modelled
+  PASS  policy list bd_poke_ok: 17 registers, all modelled
+  PASS  policy list bd_peek_ok: 1 registers, all modelled
+  PASS  policy list plain_rw: 16 registers, all modelled
+  PASS  NO_REG_TESTS set equals the guide's section 36 exclusion list
+  PASS  package includes the RAL files in dependency order
+  PASS  sequence i2c_ral_model_check_seq is defined
+  PASS  sequence i2c_ral_reset_seq is defined
+  PASS  sequence i2c_ral_mirror_seq is defined
+  PASS  sequence i2c_ral_bit_bash_seq is defined
+  PASS  sequence i2c_ral_strobe_seq is defined
+  PASS  sequence i2c_ral_w1c_seq is defined
+  PASS  sequence i2c_ral_access_policy_seq is defined
+  PASS  sequence i2c_ral_backdoor_seq is defined
+
+[8] SystemVerilog structural balance
+  PASS  45 SystemVerilog files are structurally balanced
+
+[9] environment wiring (batch 4)
+  PASS  scoreboard offset_of() covers 36 registers, all matching the enum
+  PASS  scoreboard name_of_offset() covers all 36 offsets
+  PASS  coverage cp_reg has a bin for each of the 36 registers
+  PASS  scoreboard imp apb_imp is connected by the environment
+  PASS  scoreboard imp bus_imp is connected by the environment
+  PASS  scoreboard imp probe_imp is connected by the environment
+  PASS  coverage subscriber apb_cov (i2c_cov_apb) is connected by the environment
+  PASS  coverage subscriber bus_cov (i2c_cov_bus) is connected by the environment
+  PASS  coverage subscriber probe_cov (i2c_cov_probe) is connected by the environment
+  PASS  all config_db paths in the environment name real children (9 members)
+  PASS  environment hands a virtual interface to apb_h
+  PASS  environment hands a virtual interface to ctrl_h
+  PASS  environment hands a virtual interface to tgt_h
+  PASS  environment hands a virtual interface to probe_mon
+  PASS  environment hands a virtual interface to bus_mon
+  PASS  environment honours cfg.has_apb_agent
+  PASS  environment honours cfg.has_ctrl_agent
+  PASS  environment honours cfg.has_tgt_agent
+  PASS  environment honours cfg.has_bus_monitor
+  PASS  environment honours cfg.has_probe_monitor
+  PASS  environment honours cfg.has_scoreboard
+  PASS  environment honours cfg.has_coverage
+  PASS  environment honours cfg.has_ral
+  PASS  coverage API sample_interrupt() exists for the tests to call
+  PASS  coverage API sample_feature() exists for the tests to call
+  PASS  coverage API sample_error() exists for the tests to call
+  PASS  batch-5 include chain is present and in dependency order
+
+[11] delivery scripts (QuestaSim on Windows, Linux, VCS)
+  PASS  questa/win/rtl.f lists the same 9 files as rtl.f, in the same order
+  PASS  questa/win/tb.f lists the same 13 files as tb.f, in the same order
+  PASS  14 test names used by the delivery scripts all exist
+  PASS  run matrix: 58 runs, declared and computed agree
+  PASS  top-level initial processes are not nested and begin/end blocks balance
+  PASS  plusargs used by the scripts are all read by the top: ['PCLK_MHZ', 'UVM_TESTNAME', 'UVM_VERBOSITY']
+  PASS  run.bat and regress.ps1 key on the verdict i2c_base_test prints
+  PASS  Linux/VCS regression parsers strip inline comments and require the explicit PASS marker
+  PASS  12 Windows scripts are CRLF and ASCII
+
+[10] regression list vs test classes (batch 5)
+  PASS  all 37 tests in tests.list have a class deriving from i2c_base_test
+  PASS  tests.list and the 37 test classes agree exactly
+  PASS  topology/sequencer pairs checked for 10 external-agent uses
+  PASS  no test reaches a sequencer through vsqr.p_sequencer
+  PASS  virtual sequencer build_phase() only reads what can exist at build time
+  PASS  the base test wires the virtual sequencer in connect_phase
+  PASS  every test implements run_scenario()
+  PASS  all 37 test names used in the documents exist in tests.list
+  PASS  all 26 file paths named in the documents exist
+  PASS  known-bug mode is used by 1 test(s), each with a reason
+
+======================================================================
+checks run: 231   failures: 0
+======================================================================

@@ -1,0 +1,16 @@
+# Questa/VCS build and simulation products
+TB_UVM/work/
+TB_UVM/simv_dir/
+TB_UVM/waves/
+TB_UVM/cov_html/
+TB_UVM/logs/
+TB_UVM/*.vcd
+TB_UVM/*.wlf
+TB_UVM/*.ucdb
+TB_UVM/ucdb*
+TB_UVM/transcript
+*.vvp
+
+# Python cache
+__pycache__/
+*.py[cod]

@@ -1,0 +1,71 @@
+#-----------------------------------------------------------------------------
+# tests.list -- canonical regression list (one test per line; "#" starts a
+# comment).  Read by scripts/regress_vsim.sh and scripts/regress_vcs.sh.
+#
+# STATUS: all 37 tests exist (test/i2c_tests.svh) and are enabled.  The names
+# are the user guide's (guide sections 39/42) and are used by
+# docs/02_verification_plan.md §10.1.  scripts/check_consistency.py §[10]
+# verifies that every line here has a test class and that every test class is
+# listed here, so the list cannot drift from the code.
+#
+# Seed matrix (guide section 42): a test marked [n] runs with n seeds; a test
+# without a mark runs once.  Three extra clock points sit on top of that:
+# i2c_smoke_test at 25 MHz and i2c_random_test at 50 and 200 MHz.
+# TOTAL_RUNS is computed by scripts/check_consistency.py from this file, and
+# every document that quotes the number must agree with it.
+# TOTAL_RUNS = 58
+# Override the seed count with:  ./scripts/regress_vsim.sh 25
+#-----------------------------------------------------------------------------
+
+# --- 1. reset, register access, APB4 protocol -------------------------------
+i2c_smoke_test                # [1]  +PCLK_MHZ=25 in one run
+i2c_reset_test                # [1]
+i2c_reg_test                  # [2]
+i2c_apb_err_test              # [2]
+i2c_apb_strobe_test           # all 16 PSTRB values (brief family B)
+i2c_apb_prot_test             # PPROT inert
+i2c_apb_back2back_test        # no idle cycles between transfers
+i2c_apb_reset_during_test     # reset in setup / access phase
+
+# --- 2. interrupt and DMA ---------------------------------------------------
+i2c_intr_test                 # [1]
+i2c_intr_map_test             # all 15 sources, one by one and together
+
+# --- 3. controller (DUT as master) ------------------------------------------
+i2c_host_wr_test              # [3]
+i2c_host_rd_test              # [3]
+i2c_rep_start_test            # [2]
+i2c_fmt_illegal_enc_test      # finding N1: READB on the address entry
+i2c_read_256_test             # FBYTE = 0 means 256 bytes
+i2c_timing_zero_test          # observation O10, tagged BUG-ACCEPTED
+
+# --- 4. target (DUT as slave) -----------------------------------------------
+i2c_target_test               # [3]
+i2c_gc_10bit_test             # [1]
+i2c_nack_test                 # [1]
+i2c_nack_recovery_order_test  # findings N2/N3
+i2c_unexp_stop_test           # [1]
+i2c_host_timeout_test         # [1]
+
+# --- 5. stretch, timeout, ACK control ---------------------------------------
+i2c_stretch_test              # [1]
+i2c_bus_timeout_test          # [1]
+i2c_tgt_timeout_test          # [1]
+i2c_tgt_timeout_read_test     # 0xFF returned on a stretched read
+i2c_ack_ctrl_test             # [1]
+i2c_tx_stretch_ctrl_test      # CTRL.TX_STRETCH_CTRL_EN + TX_PENDING
+
+# --- 6. FIFO ----------------------------------------------------------------
+i2c_fifo_test                 # [1]
+i2c_rx_overflow_test          # 66-byte read keeps the first 64
+
+# --- 7. bus-level faults and recovery ---------------------------------------
+i2c_ovrd_llpbk_test           # [1]
+i2c_arb_test                  # [1]
+i2c_sda_unstable_test
+i2c_multicontroller_test      # CTRL.MULTI_CONTROLLER_MONITOR_EN
+i2c_recovery_test             # [1]
+i2c_filter_test               # [1]
+
+# --- 8. stress --------------------------------------------------------------
+i2c_random_test               # [10] + PCLK 50 MHz x3 + PCLK 200 MHz x3

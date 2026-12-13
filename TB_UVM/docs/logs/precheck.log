@@ -1,0 +1,16 @@
+=== tb_guide_check ===
+checks = 26, errors = 0
+*** ALL GUIDE CLAIMS CONFIRMED ***
+===============================
+scripts/precheck/tb_guide_check.v:163: $finish called at 1380000 (1ps)
+=== tb_loopback ===
+checks = 19, errors = 0
+*** LOOPBACK MODEL CONFIRMED ***
+===============================
+scripts/precheck/tb_loopback.v:152: $finish called at 36340000 (1ps)
+=== tb_latency ===
+checks = 11, errors = 0
+*** LATENCY AND HALT MODEL CONFIRMED ***
+===============================
+scripts/precheck/tb_latency.v:150: $finish called at 19340000 (1ps)
+PRECHECK: all RTL-based checks passed

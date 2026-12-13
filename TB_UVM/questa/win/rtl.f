@@ -1,0 +1,9 @@
+rtl/i2c_fifo.v
+rtl/i2c_input_filter.v
+rtl/i2c_bus_monitor.v
+rtl/i2c_bus_recovery.v
+rtl/i2c_controller_fsm.v
+rtl/i2c_target_fsm.v
+rtl/i2c_core.v
+rtl/i2c_reg_top.v
+rtl/i2c_apb_top.v

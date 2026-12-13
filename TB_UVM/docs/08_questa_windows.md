@@ -1,0 +1,239 @@
+# 08 — Running the environment on QuestaSim (Windows)
+
+Everything below is a command you type, in the order you type it. The scripts
+live in `TB_UVM\questa\win\`; `TB_UVM\questa\win\README.txt` is the same thing
+on one page for the day you don't want to read a document.
+
+**Honest status first:** the UVM layer has never been compiled — there was no
+simulator in the environment where it was written (`docs/03_validation_log.md`
+§V6, §V11). The command sequence, the UVM source discovery, the file lists and
+the pass criterion are exact; what I cannot promise is that 9,500 lines of
+SystemVerilog compile clean on the first try. §7 lists the errors I expect and
+the exact fix for each, and §8 tells you what to send me if one isn't there.
+
+---
+
+## 1. What you need
+
+| Item | Why | Check |
+|---|---|---|
+| QuestaSim **10.7c or newer** | it ships the UVM **1.2** sources under `<install>\verilog_src\uvm-1.2\src`. Older installs carry UVM 1.1d, which this environment does not target. | `vlog -version` |
+| a licence for `vsim` | compiling needs no licence; simulating does | `vsim -c -do "quit -f"` |
+| nothing else | no GNU make, no bash, no Python, no Perl. `regress.bat` uses the PowerShell that ships with Windows. | — |
+
+The testbench is UVM 1.2 / IEEE 1800-2012. VCS works too
+(`scripts/run_vcs.sh`), but on Windows the path below is the one that was
+written for you.
+
+## 2. Five commands from zero to a passing test
+
+The zero-typing version: double-click **`TB_UVM\run_windows.bat`** — it
+compiles everything and runs `i2c_smoke_test`, then leaves the window open so
+the verdict is readable. Pass a test name to choose another one:
+`run_windows.bat i2c_reg_test 7`.
+
+The explicit version:
+
+```bat
+cd C:\work\TB_UVM\questa\win
+
+set QUESTA_HOME=C:\questasim64_2023.4     :: only if vlog is not already on PATH
+
+compile.bat                               :: vlib + UVM + RTL + TB     (~1-2 min)
+run.bat i2c_smoke_test 1                  :: batch run, PASS/FAIL on the console
+run.bat i2c_smoke_test 1 GUI              :: same run + waves + layout
+regress.bat                               :: all 37 tests, 58 runs
+```
+
+`compile.bat` prints three progress lines and then:
+
+```
+[compile] OK -- library work is ready.
+[compile] next:  run.bat i2c_smoke_test 1        (batch)
+[compile]        run.bat i2c_smoke_test 1 GUI    (waveforms)
+```
+
+`run.bat` prints one of:
+
+```
+[run] PASS  i2c_smoke_test  seed 1
+  UVM_INFO ... @ 0: reporter [TEST] *** i2c_smoke_test : PASS (0 UVM_ERROR, 0 UVM_FATAL) ***
+```
+
+```
+[run] FAIL  i2c_smoke_test  seed 1   -- look at "logs\i2c_smoke_test__seed1.log"
+  UVM_ERROR :    3
+```
+
+## 3. What the scripts do, and why each detail is there
+
+### `setup_env.bat` — finds QuestaSim and UVM
+
+Called by every other script; it sets `TB_ROOT`, `QUESTA_HOME` (if it had to
+guess), `UVM_SRC`/`UVM_PKG` and `UVM_LIB_OPT`, and it never changes your
+working directory. Search order: `vlog` already on `PATH` → `%QUESTA_HOME%` →
+`C:\questasim64_*` → `C:\questa_*` → `C:\questasim_*` → `%ProgramFiles%\questa*`.
+UVM is looked for at `<install>\verilog_src\uvm-1.2\src` (derived from the
+directory `vlog.exe` was found in), with the precompiled `mtiUvm` library as a
+documented fallback if the sources are absent.
+
+### `compile.bat` — three `vlog` calls
+
+```bat
+vlib work
+vlog -sv -mfcu -work work +incdir+"%UVM_PKG%" "%UVM_PKG%\uvm_pkg.sv"  -l logs\vlog_uvm.log
+vlog       -mfcu -work work               -f questa\win\rtl.f         -l logs\vlog_rtl.log
+vlog -sv -mfcu -work work +incdir+if ...  -f questa\win\tb.f          -l logs\vlog_tb.log
+```
+
+Four decisions that matter:
+
+* **UVM is compiled from source into `work\`.** No `-L mtiUvm`, no version
+  mismatch with a precompiled library, and the tests are written against 1.2.
+* **`-mfcu` is not optional.** The five interfaces are declared in `$unit` and
+  are used by the package *and* by the top module. With one compilation unit
+  per file, `virtual apb_if` inside the package cannot see `apb_if`, and the
+  error ("identifier not declared") appears about 4,000 lines away from the
+  cause.
+* **RTL is compiled as Verilog-2001, without `-sv`.** That is what the RTL is;
+  forcing `-sv` changes the meaning of a few keywords.
+* **`work\` is deleted first.** A stale library is the single most common
+  reason a change "did nothing" — `vlog` happily keeps the old unit.
+
+`compile.bat COVER` adds `+cover=bcesxf` (branch, condition, expression, FSM,
+statement, toggle) to RTL and TB.
+
+### `run.bat <test> <seed> [BATCH|GUI] [pclk_mhz] [COVER]`
+
+```bat
+vsim -c -work work -voptargs=+acc -l logs\<test>__seed<n>.log ^
+     +UVM_TESTNAME=<test> -sv_seed <n> +UVM_VERBOSITY=UVM_LOW [+PCLK_MHZ=<m>] ^
+     -do "run -all; quit -f" work.i2c_tb_top
+```
+
+* **The pass criterion is the line `i2c_base_test::report_phase` prints**,
+  `*** <test> : PASS (0 UVM_ERROR, 0 UVM_FATAL) ***`. It is *not* the `vsim`
+  exit code: a `uvm_error` does not make `vsim` return nonzero, so an exit-code
+  based regression reports a green run for a test that failed every check.
+  `run.bat` checks both and believes the worse one.
+* `-voptargs=+acc` keeps the hierarchy visible for `add wave` and for the
+  hierarchical probes the scoreboard uses.
+* `+PCLK_MHZ=<n>` is read by the top, which derives `clk_period_ns` and
+  publishes it to the environment; the clock's first edge waits for the plusarg
+  so a 25 MHz run cannot silently start at 100 MHz.
+* `-coverage` (from the `COVER` argument) writes the database `coverage.bat`
+  turns into a report.
+
+### `regress.bat` → `regress.ps1`
+
+The seed count comes from `tests.list` itself
+(`[n]`), plus the three clock-sweep runs: 37 tests, **58 runs** —
+`i2c_smoke_test` at 25 MHz, `i2c_random_test` at 50 and 200 MHz. Each run gets
+its own log, and the result goes to `logs\regress_summary.csv`:
+
+```
+test,seed,pclk_mhz,result,log
+i2c_smoke_test,1,0,PASS,logs\regress\i2c_smoke_test__seed1.log
+i2c_smoke_test,1,25,PASS,logs\regress\i2c_smoke_test__seed1_pclk25.log
+```
+
+Exit code = number of failures, so it drops straight into a CI step.
+`regress.bat 5` forces five seeds per test; `regress.bat 1 200` runs everything
+at 200 MHz.
+
+### `coverage.bat`
+
+```bat
+vcover report -details -output logs\code_coverage.txt work
+vcover report            -output logs\code_coverage_summary.txt work
+vcover report -html      -output cov_html work
+```
+
+Paste the five covergroup percentages and the code-coverage rows into the table
+in `docs\07_closure.md` §5, which exists precisely so the numbers land
+somewhere reviewable.
+
+### `waves.do`
+
+Loads a layout with the signals you will actually look at: `pclk`/`presetn`,
+the full APB handshake with `pstrb`/`pslverr`, `scl`/`sda` (resolved bus) next
+to the DUT-side `scl_i/sda_i/scl_o/sda_o`, `intr[14:0]`/`intr_combined`, the
+four FIFO levels and flags from `prb`, both controller/target FSM states, the
+recovery FSM and the filter outputs. Every path was checked against
+`if/*.sv`; a wrong path prints "not found" in the transcript but does not stop
+the run.
+
+## 4. Running a single test you care about
+
+```bat
+run.bat i2c_reg_test 7                      :: register layer
+run.bat i2c_nack_recovery_order_test 3 GUI  :: finding N3, watch the recovery FSM
+run.bat i2c_rx_overflow_test 2 BATCH 200    :: 66-byte read at 200 MHz
+run.bat i2c_timing_zero_test 1              :: the one known-bug test (O10)
+```
+
+The full list with what each proves and how it treats a documented deviation is
+the table in `docs\07_closure.md` §2.
+
+## 5. Reading a failure
+
+1. `logs\<test>__seed<n>.log`, search for `UVM_ERROR` — the report id names the
+   component (`SCB` scoreboard, `RAL`, `APB`, `I2C`, `TEST`).
+2. `[SCB]` mismatch → `docs\06_env.md` §7 says exactly which comparison fired.
+3. A message that expects behaviour the RTL does not have → check that test's
+   row in `docs\07_closure.md` §2 *before* believing the RTL is wrong; six
+   deviations are known and documented (N1–N6).
+4. Waveform: `run.bat <test> <seed> GUI`, then look at `prb` (levels and FSM
+   states) against the APB handshake. The two-cycle FIFO side-effect latency
+   (N4) is visible there directly.
+
+## 6. Expected numbers on a healthy run
+
+| Stage | Count |
+|---|---|
+| compile | 3 `vlog` calls, 0 errors, 0 warnings that matter (the RTL is warning-clean under `iverilog -Wall` and `verilator -Wall`) |
+| `i2c_smoke_test` | 1 UVM_ERROR = FAIL; 0 = PASS; a few hundred `UVM_INFO` lines at `UVM_LOW` |
+| full regression | 58 runs, each ending in the `*** ... : PASS ***` line |
+| assertions | `sva/i2c_apb_sva.sv` (17), `i2c_bus_sva.sv` (10), `i2c_state_sva.sv` (11), 21 covers — no `$error` from any of them |
+
+## 7. Troubleshooting — the errors I expect, and the fix
+
+| Message | Cause | Fix |
+|---|---|---|
+| `vlog: command not found` / `'vlog' is not recognized` | no QuestaSim on `PATH` | `set QUESTA_HOME=C:\questasim64_2023.4` and rerun; `setup_env.bat` does the rest |
+| `** Error: (vlog-13069) ... near "virtual"` in a `*.svh` | compiled without `-sv` | use `compile.bat`; it passes `-sv` for the TB and not for the RTL |
+| `** Error: (vlog-2163) ... Interface "apb_if" not found` / `identifier 'apb_if' not declared` in `i2c_uvm_pkg.sv` | files compiled as separate compilation units | add `-mfcu` (already in `compile.bat`) |
+| `** Error: (vlog-2583) Failed to find 'uvm_macros.svh'` | UVM include dir missing | `set UVM_SRC=<install>\verilog_src\uvm-1.2\src` before `compile.bat` |
+| `** Error: (vlog-13069) ... near "uvm_pkg"` while compiling UVM | install ships UVM 1.1d, not 1.2 | use a 10.7c+ install, or point `UVM_PKG` at a 1.2 source tree |
+| `** Error: (vsim-3170) Could not find 'work.i2c_tb_top'` | compilation failed earlier | read `logs\vlog_tb.log`; the run cannot work until it is clean |
+| `** Warning: (vsim-3015) ... port size does not match` on a TB bind | a port width in an SVA bind disagrees with the RTL | the checker's §[2c] normally prevents this; send me the line |
+| `** Error: (vsim-19) Failed to access library 'mtiUvm'` | `-L mtiUvm` used although UVM came from source | unset `UVM_LIB_OPT`; `compile.bat` only sets it when it must |
+| `# ** Fatal: (vsim-3421) Value -1 is out of range` in a randomize call | a constraint made a field unsolvable | note the test and seed, send me the log — this is a real TB bug |
+| `Fatal: (SIGSEGV)` inside `uvm_reg` | usually a backdoor path that does not exist in a rebuilt RTL | the RAL root is `i2c_tb_top.dut`; re-check `docs\05_ral.md` §9 if the RTL changed |
+| simulation runs forever | the watchdog is 20 ms of simulated time (`+TIMEOUT_NS`) and should fire with `TB_WATCHDOG` | if it never fires, the clock stopped: check `+PCLK_MHZ` is not `0` |
+
+## 8. If something fails that is not in the table
+
+Send me, in this order:
+
+1. `logs\vlog_rtl.log` and `logs\vlog_tb.log` **whole** (or the first 40 lines
+   after the first `** Error`),
+2. the failing run: `logs\<test>__seed<n>.log`, and the command line printed at
+   its top,
+3. `vlog -version` and `vsim -version` output.
+
+That is enough to fix a compile error in one pass — the checkers
+(`scripts\check_consistency.py`, 231 checks; `scripts\precheck\run_precheck.sh`,
+56 RTL checks) rule out the classes of mistake I can already prove absent, so
+whatever remains is in the log.
+
+## 9. What this delivery does *not* do
+
+* No UVM compilation has been performed. Every statement about the code above
+  is a static fact (grep-able, checkable by script), not a simulation result.
+* No coverage number exists yet. The template in `docs\07_closure.md` §5 is
+  empty on purpose; filling it from a real run is sign-off item 5.
+* `scripts\check_consistency.py` and `scripts\precheck\run_precheck.sh` need
+  Python 3 and `iverilog` respectively — neither is needed on Windows for the
+  Questa flow. They are there so the *project* can be re-verified without a
+  simulator.

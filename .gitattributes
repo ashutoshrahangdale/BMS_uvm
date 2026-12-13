@@ -1,0 +1,9 @@
+* text=auto
+
+# Keep Windows command scripts usable in cmd.exe after clone.
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+TB_UVM/questa/win/* text eol=crlf
+
+# Design documents and source PDFs are not line-ending-normalized as text.
+*.pdf binary
