@@ -78,9 +78,9 @@ module i2c_state_sva (
                 intr_combined, intr);
 
   //=========================================================== recovery engine
-  // i2c_bus_recovery uses 5 states; anything above that is a corrupted FSM.
+  // i2c_bus_recovery uses six encoded states (R_IDLE=0 through R_DONE=5).
   A_RECOVERY_STATE : assert property (@(posedge pclk) disable iff (!presetn)
-                                      recovery_state <= 3'd4)
+                                      recovery_state <= 3'd5)
     else $error("STATE_SVA: recovery state %0d is out of range", recovery_state);
 
   //=========================================================== filtered inputs

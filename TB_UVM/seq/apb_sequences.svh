@@ -110,6 +110,7 @@ class apb_random_seq extends apb_base_seq;
   rand bit  allow_unmapped;
   rand bit  allow_high;
   rand bit  allow_misaligned;
+  bit reads_only = 1'b0;
   constraint c_num { soft num_trans == 20; num_trans inside {[1:500]}; }
   constraint c_knobs { soft allow_unmapped == 0; soft allow_high == 0;
                        soft allow_misaligned == 0; }
@@ -125,8 +126,12 @@ class apb_random_seq extends apb_base_seq;
       tr.allow_unmapped   = allow_unmapped;
       tr.allow_high       = allow_high;
       tr.allow_misaligned = allow_misaligned;
-      if (!tr.randomize())
+      if (reads_only) begin
+        if (!tr.randomize() with {dir == apb_seq_item::APB_READ;})
+          `uvm_fatal("APB_SEQ", "read-only randomisation failed")
+      end else if (!tr.randomize()) begin
         `uvm_fatal("APB_SEQ", "randomisation failed")
+      end
       finish_item(tr);
     end
   endtask
