@@ -44,7 +44,7 @@ wired to itself, `CTRL_ONLY` = DUT as master against the external target agent,
 | 11 | `i2c_host_wr_test` | CTRL_ONLY | controller writes 4 bytes to the target agent | — |
 | 12 | `i2c_host_rd_test` | CTRL_ONLY | controller reads 4 bytes from the target agent | — |
 | 13 | `i2c_rep_start_test` | CTRL_ONLY | write, repeated START, read (`RCONT`) | — |
-| 14 | `i2c_fmt_illegal_enc_test` | CTRL_ONLY | malformed `READB` on START/address is forced into NACK_HOLD, cleared through CONTROLLER_EVENTS, recovered with NAKOK/STOP, then a legal write completes | **N1** — deterministic peer NACK bounds the malformed command |
+| 14 | `i2c_fmt_illegal_enc_test` | CTRL_ONLY | malformed `READB` on START/address is observed briefly, then a DUT reset returns the controller to HOSTIDLE | **N1** — behavior is unspecified, so the test avoids assuming a NACK/recovery path |
 | 15 | `i2c_read_256_test` | CTRL_ONLY | `FBYTE=0` means 256 received bytes | F1 |
 | 16 | `i2c_timing_zero_test` | CTRL_ONLY | all-zero TIMING can produce no valid bus; `ARBITRATION_LOST`; recovers after reset | **O10**, the only test in known-bug mode (`allow_known_bug` + `known_bug_reason`) |
 | 17 | `i2c_target_test` | TGT_ONLY | external controller writes then reads the DUT target | — |
