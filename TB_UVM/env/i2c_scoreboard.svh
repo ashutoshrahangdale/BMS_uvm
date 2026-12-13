@@ -35,13 +35,18 @@
 `define SB_EXCL_FMT_DROP  "FMT_DROP"      // FMT full: command lost
 `define SB_EXCL_BUS_FAULT "BUS_FAULT"     // unexpected NACK / arbitration / OVRD
 
+// Use distinct analysis-imp write methods for the three transaction streams.
+`uvm_analysis_imp_decl(_apb)
+`uvm_analysis_imp_decl(_bus)
+`uvm_analysis_imp_decl(_probe)
+
 class i2c_scoreboard extends uvm_scoreboard;
   `uvm_component_utils(i2c_scoreboard)
 
   //----------------------------------------------------------- observation
-  uvm_analysis_imp #(apb_seq_item,   i2c_scoreboard) apb_imp;
-  uvm_analysis_imp #(i2c_item,       i2c_scoreboard) bus_imp;
-  uvm_analysis_imp #(i2c_probe_item, i2c_scoreboard) probe_imp;
+  uvm_analysis_imp_apb   #(apb_seq_item,   i2c_scoreboard) apb_imp;
+  uvm_analysis_imp_bus   #(i2c_item,       i2c_scoreboard) bus_imp;
+  uvm_analysis_imp_probe #(i2c_probe_item, i2c_scoreboard) probe_imp;
 
   //--------------------------------------------------------------- models
   i2c_fifo_ref_model fifo;
@@ -228,7 +233,7 @@ class i2c_scoreboard extends uvm_scoreboard;
   //=========================================================================
   // STAGE 1 -- APB
   //=========================================================================
-  function void write(apb_seq_item tr);
+  function void write_apb(apb_seq_item tr);
     bit [7:0]      off;
     bit [31:0]     exp, got, mask;
     string         nm;
@@ -402,7 +407,7 @@ class i2c_scoreboard extends uvm_scoreboard;
   //=========================================================================
   // STAGE 2 -- bus
   //=========================================================================
-  function void write(i2c_item it);
+  function void write_bus(i2c_item it);
     pred_sym_s p;
     bit        dut_is_target, dut_is_controller;
     bit [7:0]  rx_byte;
@@ -489,7 +494,7 @@ class i2c_scoreboard extends uvm_scoreboard;
   //=========================================================================
   // STAGE 3 -- probe
   //=========================================================================
-  function void write(i2c_probe_item pi);
+  function void write_probe(i2c_probe_item pi);
     int lo, hi;
 
     n_probe++;
