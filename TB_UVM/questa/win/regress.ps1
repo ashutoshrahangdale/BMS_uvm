@@ -22,9 +22,15 @@ $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $root = (Resolve-Path (Join-Path $here "..\..")).Path
 Set-Location $root
 
-if (-not (Test-Path "work") -or -not (Test-Path "work\_lib")) {
-    # _lib is written by vlib/vlog; if either is missing nothing was built
-    Write-Host "[regress] no compiled library -- run questa\win\compile.bat first" -ForegroundColor Red
+if (-not (Test-Path "work")) {
+    Write-Host "[regress] no work library -- run questa\win\compile.bat first" -ForegroundColor Red
+    exit 1
+}
+# Questa library internals vary by release; do not assume a private _lib path.
+# Ask the simulator library browser whether this work library has our top.
+$workUnits = & vdir -lib work 2>&1
+if ($LASTEXITCODE -ne 0 -or (($workUnits | Out-String) -notmatch "i2c_tb_top")) {
+    Write-Host "[regress] work library is not compiled with i2c_tb_top -- run questa\win\compile.bat first" -ForegroundColor Red
     exit 1
 }
 if (-not $env:UVM_DPI_LIB -or -not (Test-Path ($env:UVM_DPI_LIB + ".dll"))) {
