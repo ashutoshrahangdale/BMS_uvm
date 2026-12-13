@@ -102,6 +102,7 @@ module i2c_controller_fsm (
   localparam [3:0] ST_STOP_HIGH   = 4'd12;  // SCL high, count tSU;STO
   localparam [3:0] ST_STOP_DONE   = 4'd13;  // SDA released, count tBUF
   localparam [3:0] ST_NACK_HOLD   = 4'd14;  // halted on unexpected NACK
+  localparam [3:0] ST_NACK_RECOVERY_LOW = 4'd15; // await filtered SCL-low before resuming
 
   reg [3:0]  state_q;
 
@@ -481,6 +482,20 @@ module i2c_controller_fsm (
           end
 
           //-------------------------------------------------------------------
+          ST_NACK_RECOVERY_LOW: begin
+            // The output SCL has been pulled low, but the synchronized/filtered
+            // SCL input can still report the previous high level. Keep SDA
+            // released until that low is observed; only then start the normal
+            // tHD;DAT setup interval for the recovery byte's MSB.
+            scl_o <= 1'b0;
+            sda_o <= 1'b1;
+            if (!scl_i) begin
+              tcount_q <= 16'd0;
+              state_q  <= ST_CLOCK_LOW;
+            end
+          end
+
+          //-------------------------------------------------------------------
           ST_NACK_HOLD: begin
             // Unexpected NACK: SCL high / SDA released until software clears
             // CONTROLLER_EVENTS.NACK, or the NACK handler timeout expires.
@@ -508,13 +523,12 @@ module i2c_controller_fsm (
                 if (fmt_start) begin
                   state_q <= ST_SETUP_START;
                 end else begin
-                  // Leave SDA released for the SCL high-to-low transition.
-                  // ST_CLOCK_LOW will set the first data bit after tHD;DAT,
-                  // avoiding a simultaneous SDA/SCL transition that can be
-                  // sampled as a stale high MSB by the resolved-bus monitor.
+                  // Begin recovery with SCL low and SDA released. A dedicated
+                  // state waits until filtered SCL also reports low before
+                  // ST_CLOCK_LOW starts tHD;DAT and drives the first data bit.
                   scl_o   <= 1'b0;
                   sda_o   <= 1'b1;
-                  state_q <= ST_CLOCK_LOW;
+                  state_q <= ST_NACK_RECOVERY_LOW;
                 end
               end
             end
