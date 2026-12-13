@@ -268,7 +268,7 @@ class i2c_coverage extends uvm_component;
     cp_error: coverpoint error_name {
       bins none        = {"NONE"};
       bins pstrb       = {"PSTRB"};
-      bins alias       = {"ALIAS"};
+      bins alias_error = {"ALIAS"};
       bins no_start    = {"NO_START"};
       bins fmt_illegal = {"FMT_ILLEGAL"};
       bins fifo_full   = {"FIFO_FULL"};
