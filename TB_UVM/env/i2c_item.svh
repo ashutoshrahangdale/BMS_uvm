@@ -31,8 +31,8 @@ class i2c_item extends uvm_sequence_item;
   int         byte_index;   // 0 = address, 1.. = data
 
   `uvm_object_utils_begin(i2c_item)
-    `uvm_field_enum(bus_sym_e, sym,  UVM_ALL_ON)
-    `uvm_field_enum(bus_dir_e, rw,   UVM_ALL_ON)
+    `uvm_field_int (sym,  UVM_ALL_ON)
+    `uvm_field_int (rw,   UVM_ALL_ON)
     `uvm_field_int (addr,            UVM_ALL_ON | UVM_HEX)
     `uvm_field_int (addr10,          UVM_ALL_ON)
     `uvm_field_int (data,            UVM_ALL_ON | UVM_HEX)
@@ -108,7 +108,7 @@ class i2c_xfer extends uvm_sequence_item;
   }
 
   `uvm_object_utils_begin(i2c_xfer)
-    `uvm_field_enum(xfer_dir_e, dir, UVM_ALL_ON)
+    `uvm_field_int (dir, UVM_ALL_ON)
     `uvm_field_int (addr,            UVM_ALL_ON | UVM_HEX)
     `uvm_field_int (addr10,          UVM_ALL_ON)
     `uvm_field_int (num_rd,          UVM_ALL_ON | UVM_DEC)
@@ -164,7 +164,7 @@ class i2c_tgt_cmd extends uvm_sequence_item;
                     soft stretch_en == 1'b0; soft stretch_cycles == 8; }
 
   `uvm_object_utils_begin(i2c_tgt_cmd)
-    `uvm_field_enum(tgt_cmd_e, cmd, UVM_ALL_ON)
+    `uvm_field_int (cmd, UVM_ALL_ON)
     `uvm_field_int (ack_addr,       UVM_ALL_ON)
     `uvm_field_int (ack_data,       UVM_ALL_ON)
     `uvm_field_int (stretch_en,     UVM_ALL_ON)

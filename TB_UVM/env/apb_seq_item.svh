@@ -34,7 +34,7 @@ class apb_seq_item extends uvm_sequence_item;
   bit zero_strb        = 1'b0;
 
   `uvm_object_utils_begin(apb_seq_item)
-    `uvm_field_enum(dir_e, dir,   UVM_ALL_ON)
+    `uvm_field_int (dir,   UVM_ALL_ON)
     `uvm_field_int (addr,         UVM_ALL_ON | UVM_HEX)
     `uvm_field_int (data,         UVM_ALL_ON | UVM_HEX)
     `uvm_field_int (strb,         UVM_ALL_ON | UVM_BIN)
