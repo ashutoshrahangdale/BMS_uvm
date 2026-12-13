@@ -731,6 +731,16 @@ if ("if (!allow_unmapped) addr[7:2] inside {[0:35]};" in apb_item_txt and
 else:
     bad("APB map constraint blocks mapped misaligned aliases")
 
+if (all(token in apb_seq_txt for token in (
+        "tr.allow_high       = (a[11:8] != 4'h0);",
+        "tr.allow_unmapped   = (a[7:2] > 6'd35);",
+        "tr.allow_misaligned = (a[1:0] != 2'b00);")) and
+        "addr[7:2] == 6'h0F; addr[1:0] != 2'b00;" in apb_seq_txt and
+        "addr[11:8] != 4'h0; addr[7:0] == 8'h3C;" in apb_seq_txt):
+    ok("raw APB helpers admit requested illegal addresses; error sweeps avoid side-effect registers")
+else:
+    bad("raw APB helpers or error sweeps can conflict with address constraints or hit side-effect ports")
+
 # Recovery FSM includes the terminal R_DONE encoding at state 5.
 recovery_sva_txt = read("sva/i2c_state_sva.sv")
 recovery_rtl_txt = read("rtl/i2c_bus_recovery.v")
