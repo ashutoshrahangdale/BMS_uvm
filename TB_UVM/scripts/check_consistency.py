@@ -882,7 +882,16 @@ if ": PASS" in read(WIN + "/run.bat") and ": PASS" in read(WIN + "/regress.ps1")
 else:
     bad("the scripts' PASS criterion does not match i2c_base_test::report_phase")
 
-# [11f] Unix regression scripts must strip tests.list annotations and require
+# [11f] Windows regression preflight must query Questa rather than depend on
+# private library files, which vary across simulator releases.
+win_regress = read(WIN + "/regress.ps1")
+if ("vdir -lib work" in win_regress and "i2c_tb_top" in win_regress and
+        'Test-Path "work\\_lib"' not in win_regress):
+    ok("Windows regression validates the compiled top without assuming Questa's private _lib layout")
+else:
+    bad("Windows regression preflight assumes a release-specific library layout")
+
+# [11g] Unix regression scripts must strip tests.list annotations and require
 # the explicit base-test PASS marker, not just the absence of UVM errors.
 regress_ok = True
 for path in ("scripts/regress_vsim.sh", "scripts/regress_vcs.sh"):
