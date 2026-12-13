@@ -329,15 +329,13 @@ module i2c_target_fsm (
                 ackbit_val_q <= 1'b0;
                 state_q      <= TI_AACK;
               end else if (a10_head && rx_rw && addr10_sel_q) begin
-                // 10-bit addressing, read after repeated START
+                // 10-bit addressing, read after repeated START. Defer the
+                // START/RESTART enqueue until TI_AACK has reserved space for
+                // both this entry and the transaction's eventual STOP.
                 matched_q    <= 1'b1;
                 reading_q    <= 1'b1;
                 ackbit_val_q <= 1'b0;
                 state_q      <= TI_AACK;
-                if (!acq_fifo_full_i) begin
-                  acq_fifo_wvalid_o <= 1'b1;
-                  acq_fifo_wdata_o  <= {in_transaction_q ? SIG_RESTART : SIG_START, shift_q};
-                end
               end else if (any7_match) begin
                 state_q <= TI_AACK;   // (N)ACK decided inside TI_AACK
               end else begin
@@ -349,25 +347,45 @@ module i2c_target_fsm (
           end
 
           //-------------------------------------------------------------------
-          // Address (N)ACK. May stretch the clock while the ACQ FIFO cannot
-          // accept the START entry.
+          // Address (N)ACK. Reserve one ACQ slot for the eventual STOP before
+          // accepting an address, so a later data byte cannot consume the
+          // transaction terminator's space.
           //-------------------------------------------------------------------
           TI_AACK: begin
             if (!ack_in_prog_q) begin
               if (a10_head_q) begin
-                // 10-bit first byte: always ACK (decision on second byte)
+                // 10-bit first byte: always ACK (full match is not known yet).
                 stretching_q  <= 1'b0;
                 scl_o         <= 1'b1;
                 sda_o         <= 1'b0;
                 ack_in_prog_q <= 1'b1;
               end else if (matched_q && reading_q && addr10_sel_q) begin
-                // pre-decided 10-bit read ACK
-                stretching_q  <= 1'b0;
-                scl_o         <= 1'b1;
-                sda_o         <= ackbit_val_q;
-                ack_in_prog_q <= 1'b1;
+                // 10-bit read after repeated START: reserve START + STOP.
+                if (!acq_ok_addr && !stretch_to_q) begin
+                  stretching_q <= 1'b1;
+                  scl_o        <= 1'b0;
+                  sda_o        <= 1'b1;
+                end else begin
+                  stretching_q  <= 1'b0;
+                  scl_o         <= 1'b1;
+                  ack_in_prog_q <= 1'b1;
+                  if (!acq_ok_addr) begin
+                    // Timeout with no room: NACK rather than accept a transfer
+                    // whose START/STOP records cannot be retained.
+                    ackbit_val_q <= 1'b1;
+                    sda_o        <= 1'b1;
+                    matched_q    <= 1'b0;
+                    nacked_q     <= 1'b1;
+                    target_nack_pulse_o <= 1'b1;
+                  end else begin
+                    sda_o <= ackbit_val_q;
+                    acq_fifo_wvalid_o <= 1'b1;
+                    acq_fifo_wdata_o  <= {in_transaction_q ? SIG_RESTART : SIG_START,
+                                          shift_q};
+                  end
+                end
               end else if (!acq_ok_addr && !stretch_to_q) begin
-                // not enough ACQ space: stretch
+                // not enough ACQ space: stretch before acknowledging address
                 stretching_q <= 1'b1;
                 scl_o        <= 1'b0;
                 sda_o        <= 1'b1;
@@ -375,26 +393,26 @@ module i2c_target_fsm (
                 stretching_q <= 1'b0;
                 scl_o        <= 1'b1;
                 ack_in_prog_q<= 1'b1;
-                if (stretch_to_q && nack_addr_after_timeout_i) begin
-                  // NACK the address after a stretch timeout
+                if (stretch_to_q &&
+                    (nack_addr_after_timeout_i || !acq_ok_addr)) begin
+                  // NACK after timeout if requested, or if no START+STOP
+                  // capacity remains to safely accept the address.
                   ackbit_val_q <= 1'b1;
                   sda_o        <= 1'b1;
                   matched_q    <= 1'b0;
                   nacked_q     <= 1'b1;
                   target_nack_pulse_o <= 1'b1;
                 end else begin
-                  // ACK the address
+                  // ACK the address; two entries were available at this point.
                   ackbit_val_q <= 1'b0;
                   sda_o        <= 1'b0;
                   matched_q    <= 1'b1;
                   reading_q    <= rx_rw;
                   if (stretch_to_q) nacked_q <= 1'b1;  // ACK addr, NACK data
-                  if (!acq_fifo_full_i) begin
-                    acq_fifo_wvalid_o <= 1'b1;
-                    acq_fifo_wdata_o  <= {(stretch_to_q | nacked_q) ? SIG_NACK_START :
-                                          in_transaction_q ? SIG_RESTART : SIG_START,
-                                          shift_q};
-                  end
+                  acq_fifo_wvalid_o <= 1'b1;
+                  acq_fifo_wdata_o  <= {(stretch_to_q | nacked_q) ? SIG_NACK_START :
+                                        in_transaction_q ? SIG_RESTART : SIG_START,
+                                        shift_q};
                   in_transaction_q <= 1'b1;
                   if (ack_ctrl_en_i && !rx_rw) ack_ctrl_nbytes_o <= 9'd0;
                 end
@@ -432,11 +450,8 @@ module i2c_target_fsm (
                 addr10_sel_q <= 1'b1;
                 ackbit_val_q <= 1'b0;
                 in_transaction_q <= 1'b1;
-                if (!acq_fifo_full_i) begin
-                  acq_fifo_wvalid_o <= 1'b1;
-                  acq_fifo_wdata_o  <= {in_transaction_q ? SIG_RESTART : SIG_START,
-                                        {5'b11110, addr10_i[9:8], 1'b0}};
-                end
+                // The START/RESTART is queued in TI_A10_ACK only after the
+                // ACQ FIFO has room for it and the eventual STOP.
                 if (ack_ctrl_en_i) ack_ctrl_nbytes_o <= 9'd0;
               end else begin
                 ackbit_val_q <= 1'b1;
@@ -451,9 +466,31 @@ module i2c_target_fsm (
           //-------------------------------------------------------------------
           TI_A10_ACK: begin
             if (!ack_in_prog_q) begin
-              scl_o <= 1'b1;
-              sda_o <= ackbit_val_q;
-              ack_in_prog_q <= 1'b1;
+              if (matched_q && !acq_ok_addr && !stretch_to_q) begin
+                // A full 10-bit match also needs a START and a reserved STOP.
+                stretching_q <= 1'b1;
+                scl_o        <= 1'b0;
+                sda_o        <= 1'b1;
+              end else begin
+                stretching_q  <= 1'b0;
+                scl_o         <= 1'b1;
+                ack_in_prog_q <= 1'b1;
+                if (matched_q && !acq_ok_addr) begin
+                  // Timeout with no record capacity: reject the address.
+                  ackbit_val_q <= 1'b1;
+                  sda_o        <= 1'b1;
+                  matched_q    <= 1'b0;
+                  nacked_q     <= 1'b1;
+                  target_nack_pulse_o <= 1'b1;
+                end else begin
+                  sda_o <= ackbit_val_q;
+                  if (matched_q) begin
+                    acq_fifo_wvalid_o <= 1'b1;
+                    acq_fifo_wdata_o  <= {in_transaction_q ? SIG_RESTART : SIG_START,
+                                          {5'b11110, addr10_i[9:8], 1'b0}};
+                  end
+                end
+              end
             end else if (scl_fall) begin
               sda_o         <= 1'b1;
               ack_in_prog_q <= 1'b0;
@@ -492,12 +529,16 @@ module i2c_target_fsm (
                 sda_o         <= 1'b1;        // NACK
                 ackbit_val_q  <= 1'b1;
                 ack_in_prog_q <= 1'b1;
-                if (!acq_fifo_full_i) begin
+                // Keep one ACQ entry reserved for STOP. When only one slot
+                // remains, discard this optional NACK-byte annotation rather
+                // than consume the transaction terminator's slot.
+                if (acq_ok_addr) begin
                   acq_fifo_wvalid_o <= 1'b1;
                   acq_fifo_wdata_o  <= {SIG_NACK, shift_q};
                 end
-              end else if (acq_fifo_full_i) begin
-                stretching_q <= 1'b1;          // wait for software to drain
+              end else if (!acq_ok_addr) begin
+                // Keep one ACQ entry free for STOP while back-pressuring data.
+                stretching_q <= 1'b1;
                 scl_o        <= 1'b0;
                 sda_o        <= 1'b1;
               end else if (ack_ctrl_en_i && (ack_ctrl_nbytes_o == 9'd0)) begin
