@@ -5,9 +5,12 @@
  */
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
+#define UNICODE
+#define _WIN32_WINNT 0x0600
 #include <windows.h>
 #include <tlhelp32.h>
 
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 
@@ -26,19 +29,22 @@ uvm_report_callback_t find_uvm_report_callback()
     if (snapshot == INVALID_HANDLE_VALUE)
         return nullptr;
 
-    MODULEENTRY32A module;
+    MODULEENTRY32W module;
     module.dwSize = sizeof(module);
     uvm_report_callback_t callback = nullptr;
+    const std::uintptr_t wrapper_address =
+        reinterpret_cast<std::uintptr_t>(&m__uvm_report_dpi);
 
-    if (Module32FirstA(snapshot, &module)) {
+    if (Module32FirstW(snapshot, &module)) {
         do {
             FARPROC symbol = GetProcAddress(module.hModule, "m__uvm_report_dpi");
             if (symbol != nullptr &&
-                symbol != reinterpret_cast<FARPROC>(&m__uvm_report_dpi)) {
-                callback = reinterpret_cast<uvm_report_callback_t>(symbol);
+                reinterpret_cast<std::uintptr_t>(symbol) != wrapper_address) {
+                callback = reinterpret_cast<uvm_report_callback_t>(
+                    reinterpret_cast<std::uintptr_t>(symbol));
                 break;
             }
-        } while (Module32NextA(snapshot, &module));
+        } while (Module32NextW(snapshot, &module));
     }
 
     CloseHandle(snapshot);
