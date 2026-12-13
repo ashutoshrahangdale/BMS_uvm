@@ -65,6 +65,11 @@ if errorlevel 1 (
     echo [uvm-dpi] Set UVM_DPI_COMPILER to a compatible MinGW g++ executable.
     exit /b 1
 )
+"%UVM_DPI_COMPILER%" -std=c++11 -g -W -fPIC -c "%~dp0compat\uvm_report_bridge.cpp" -o "%UVM_DPI_OBJ_DIR%\uvm_report_bridge.o"
+if errorlevel 1 (
+    echo [uvm-dpi] ERROR: could not compile the Questa UVM report callback bridge.
+    exit /b 1
+)
 
 rem GNU ld needs an import library; passing Questa's PE DLL directly is not
 rem portable across MinGW releases. Generate a GNU import library from exports.
@@ -102,7 +107,7 @@ popd
 
 rem -Bsymbolic is an ELF linker option; on GCC, -B instead selects a tool prefix.
 "%UVM_DPI_COMPILER%" -shared -static-libgcc -static-libstdc++ -o "%UVM_DPI_STEM%.dll" ^
-    "%UVM_DPI_OBJ_DIR%\uvm_dpi.o" "%UVM_DPI_OBJ_DIR%\regex_compat.o" "%UVM_DPI_OBJ_DIR%\libmtipli.a"
+    "%UVM_DPI_OBJ_DIR%\uvm_dpi.o" "%UVM_DPI_OBJ_DIR%\regex_compat.o" "%UVM_DPI_OBJ_DIR%\uvm_report_bridge.o" "%UVM_DPI_OBJ_DIR%\libmtipli.a"
 if errorlevel 1 (
     echo [uvm-dpi] ERROR: DPI DLL link failed using the generated mtipli import library.
     echo [uvm-dpi] See the linker messages above; verify compiler and Questa architectures match.
