@@ -19,7 +19,7 @@ the exact fix for each, and §8 tells you what to send me if one isn't there.
 |---|---|---|
 | QuestaSim **10.7c or newer** | it ships the UVM **1.2** sources under `<install>\verilog_src\uvm-1.2\src`. Older installs carry UVM 1.1d, which this environment does not target. | `vlog -version` |
 | a licence for `vsim` | compiling needs no licence; simulating does | `vsim -c -do "quit -f"` |
-| compatible C++ compiler for DPI | builds UVM 1.2's `uvm_dpi.dll`; use Questa's bundled MinGW when present, or set `UVM_DPI_COMPILER` / `UVM_DPI_LIB` | `where g++` or check the Questa install |
+| C++11-capable MinGW g++ (or a matching UVM 1.2 DPI DLL) | builds UVM 1.2's `uvm_dpi.dll`; compiler is found on `PATH` or set with `UVM_DPI_COMPILER`. The bundled Questa GCC 4.2.1 is too old for the regex shim. | `where g++` and `g++ --version` |
 | nothing else | no GNU make, bash, Python, or Perl required; `regress.bat` uses Windows PowerShell | — |
 
 The testbench is UVM 1.2 / IEEE 1800-2012. VCS works too
@@ -78,8 +78,10 @@ rather than silently selecting `mtiUvm`: on Questa 2024.1 the `mtiUvm` library
 reported by the user is UVM 1.1d, not the UVM 1.2 API this testbench uses.
 
 `UVM_DPI_LIB` optionally sets the output library path (without `.dll`), and
-`UVM_DPI_COMPILER` optionally selects a compatible `g++`. The default library
-is `TB_UVM\lib\uvm_dpi.dll`.
+`UVM_DPI_COMPILER` optionally selects a C++11-capable `g++`. The build uses a
+POSIX-regex compatibility shim backed by `std::regex`, avoiding a dependency
+on the missing system `regex.h`/`libregex`. The default library is
+`TB_UVM\lib\uvm_dpi.dll`.
 
 ### `compile.bat` — UVM 1.2, RTL, and testbench
 
@@ -93,8 +95,9 @@ vlog       -mfcu -work work -f questa\win\rtl.f
 vlog -sv -mfcu -cuname i2c_uvm_tb -work work -f questa\win\tb.f
 ```
 
-`build_uvm_dpi.bat` uses Questa's bundled MinGW compiler when present, or
-`UVM_DPI_COMPILER`. The output DLL is loaded by every run using `-sv_lib`; it
+`build_uvm_dpi.bat` uses a C++11-capable MinGW compiler found on `PATH`, or
+`UVM_DPI_COMPILER`; Questa's bundled GCC 4.2.1 is too old for the regex shim.
+The output DLL is loaded by every run using `-sv_lib`; it
 must be compiled from the selected UVM 1.2 sources. A UVM 1.1d DPI library is
 not interchangeable because the command-line DPI signatures changed between
 releases. If there is no suitable compiler in your Questa install, supply a
