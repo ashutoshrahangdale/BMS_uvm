@@ -157,6 +157,10 @@ module i2c_controller_fsm (
   // (arbitration must be monitored: observed 0 means we lost)
   wire driving_high = (!ack_phase && !reading && (cmd_byte_q[3'd7 - bit_idx_q[2:0]] == 1'b1)) ||
                       ( ack_phase &&  reading && last_rd_byte && !cmd_rcont_q);
+  // A transmitted zero must be visible through the input synchronizer/filter
+  // before SCL is released. This is especially important on the first bit
+  // after NACK recovery, where the controller is resuming from a held-high bus.
+  wire tx_zero_bit = !reading && !ack_phase && !sda_bit_val;
 
   // CONTROLLER_EVENTS latch in the register block one cycle after the event
   // pulse: include in-flight pulses so the FSM never resumes on stale halt_i.
@@ -284,7 +288,10 @@ module i2c_controller_fsm (
           ST_CLOCK_LOW: begin
             scl_o <= 1'b0;
             if (tcount_q >= {3'b000, thd_dat_i}) sda_o <= sda_bit_val;
-            if (tcount_q >= t_low_use) begin
+            // For a transmitted zero, do not release SCL until the filtered
+            // bus input confirms the low level. A late filtered SDA fall would
+            // otherwise let the first recovery MSB be sampled as a one.
+            if ((tcount_q >= t_low_use) && (!tx_zero_bit || !sda_i)) begin
               state_q  <= ST_WAIT_HIGH;
               tcount_q <= 16'd0;
               stretch_cnt_q       <= 31'd0;

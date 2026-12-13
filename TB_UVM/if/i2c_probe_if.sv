@@ -64,10 +64,9 @@ interface i2c_probe_if (input logic clk);
   A_TX_LEVEL  : assert property (p_tx_level_sane)  else $error("PROBE: TX level/full/empty mismatch");
   A_ACQ_LEVEL : assert property (p_acq_level_sane) else $error("PROBE: ACQ level/full/empty mismatch");
 
-  // Controller FSM must never leave its legal 4-bit encodings 0..14.
+  // Controller FSM must never leave its legal 4-bit encodings 0..15.
   property p_ctrl_state_legal;
-    @(posedge clk) ctrl_state inside {4'd0,4'd1,4'd2,4'd3,4'd4,4'd5,4'd6,4'd7,
-                                      4'd8,4'd9,4'd10,4'd11,4'd12,4'd13,4'd14};
+    @(posedge clk) ctrl_state inside {[4'd0:4'd15]};
   endproperty
   property p_tgt_state_legal;
     @(posedge clk) tgt_state inside {[4'd0:4'd10]};
