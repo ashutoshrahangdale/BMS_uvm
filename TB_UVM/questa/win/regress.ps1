@@ -71,7 +71,7 @@ foreach ($r in $runs) {
     if ($r.Pclk -gt 0) { $tag = "$($tag)_pclk$($r.Pclk)" }
     $log = "logs\regress\$tag.log"
 
-    $simArgs = @("-c", "-work", "work", "-access", "+rwc", "-l", $log,
+    $simArgs = @("-c", "-work", "work", "-voptargs=+acc", "-suppress", "10587", "-l", $log,
                  "+UVM_TESTNAME=$($r.Name)", "-sv_seed", $r.Seed,
                  "+UVM_VERBOSITY=UVM_LOW")
     if ($r.Pclk -gt 0) { $simArgs += "+PCLK_MHZ=$($r.Pclk)" }

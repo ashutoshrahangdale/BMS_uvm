@@ -20,7 +20,7 @@ mkdir -p logs waves
 vlog -sv -work work -f rtl.f -l logs/vlog_rtl.log
 vlog -sv -mfcu -cuname i2c_uvm_tb -work work -f tb.f  -l logs/vlog_tb.log
 
-vsim -c -work work -access +rwc \
+vsim -c -work work -voptargs=+acc -suppress 10587 \
      -l "logs/${TEST}__seed${SEED}.log" \
      +UVM_TESTNAME="$TEST" +UVM_VERBOSITY="$VERBOSITY" \
      -sv_seed "$SEED" \

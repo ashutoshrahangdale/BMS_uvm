@@ -148,7 +148,7 @@ Decisions taken in this batch:
 | `run_windows.bat` | Root one-click entry: compile + one test (batch or GUI), `pause` on completion. |
 | `questa/win/setup_env.bat` | Finds QuestaSim (`PATH`, `QUESTA_HOME`, `C:\questasim64_*`, `%ProgramFiles%\questa*`) and the UVM 1.2 sources; sets `TB_ROOT`, `UVM_SRC`, `UVM_PKG`, `UVM_LIB_OPT`. |
 | `questa/win/compile.bat` | `vlib` + UVM-from-source + RTL (Verilog-2001, no `-sv`) + TB (`-sv -mfcu -cuname i2c_uvm_tb`); `compile.bat COVER` adds `+cover=bcesxf`. Logs per step. |
-| `questa/win/run.bat` | One test: `[test] [seed] [BATCH|GUI] [pclk] [COVER]`, read/write/connectivity visibility via `-access +rwc`, PASS/FAIL from the UVM report line, nonzero exit on failure. |
+| `questa/win/run.bat` | One test: `[test] [seed] [BATCH|GUI] [pclk] [COVER]`, retains HDL visibility with `-voptargs=+acc` and suppresses its performance-only vopt warning, PASS/FAIL from the UVM report line, nonzero exit on failure. |
 | `questa/win/regress.bat` + `regress.ps1` | The 58-run matrix from `tests.list` (per-test seed counts + 3 PCLK sweeps) -> `logs\regress_summary.csv`, exit code = number of failures. |
 | `questa/win/coverage.bat` | `vcover` detailed + summary + HTML reports. |
 | `questa/win/waves.do` | Wave layout: APB handshake, pads, `intr[14:0]`, four FIFO levels/flags, both FSMs, recovery FSM, filter outputs. |

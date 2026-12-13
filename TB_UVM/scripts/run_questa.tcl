@@ -47,7 +47,7 @@ if {$UVM_SRC eq ""} {
 }
 
 if {$GUI} {
-    vsim -gui -work work -access +rwc \
+    vsim -gui -work work -voptargs=+acc -suppress 10587 \
          -wlf waves/${TEST}.wlf \
          +UVM_TESTNAME=$TEST +UVM_VERBOSITY=$VERBOSITY +WAVE \
          -sv_seed $SEED \
