@@ -38,8 +38,15 @@ set "UVM_DPI_OBJ_DIR=%UVM_DPI_DIR%\uvm_dpi_obj"
 if not exist "%UVM_DPI_OBJ_DIR%" mkdir "%UVM_DPI_OBJ_DIR%"
 
 set "MTI_PLI="
-if exist "%QUESTA_HOME%\win64\mtipli.dll" set "MTI_PLI=%QUESTA_HOME%\win64\mtipli.dll"
-if not defined MTI_PLI if exist "%QUESTA_HOME%\win32\mtipli.dll" set "MTI_PLI=%QUESTA_HOME%\win32\mtipli.dll"
+set "MTI_ARCH="
+if exist "%QUESTA_HOME%\win64\mtipli.dll" (
+    set "MTI_PLI=%QUESTA_HOME%\win64\mtipli.dll"
+    set "MTI_ARCH=i386:x86-64"
+)
+if not defined MTI_PLI if exist "%QUESTA_HOME%\win32\mtipli.dll" (
+    set "MTI_PLI=%QUESTA_HOME%\win32\mtipli.dll"
+    set "MTI_ARCH=i386"
+)
 if not defined MTI_PLI (
     echo [uvm-dpi] ERROR: mtipli.dll was not found under %QUESTA_HOME%\win64 or win32.
     exit /b 1
@@ -84,7 +91,8 @@ if not exist "mtipli.def" (
     echo [uvm-dpi] ERROR: gendef did not create mtipli.def.
     exit /b 1
 )
-dlltool --dllname mtipli.dll --def mtipli.def --output-lib libmtipli.a
+echo [uvm-dpi] Generating %MTI_ARCH% import library for mtipli.dll...
+dlltool --machine %MTI_ARCH% --dllname mtipli.dll --def mtipli.def --output-lib libmtipli.a
 if errorlevel 1 (
     popd
     echo [uvm-dpi] ERROR: failed to create a GNU import library for mtipli.dll.
@@ -92,7 +100,8 @@ if errorlevel 1 (
 )
 popd
 
-"%UVM_DPI_COMPILER%" -shared -Bsymbolic -static-libgcc -static-libstdc++ -o "%UVM_DPI_STEM%.dll" ^
+rem -Bsymbolic is an ELF linker option; on GCC, -B instead selects a tool prefix.
+"%UVM_DPI_COMPILER%" -shared -static-libgcc -static-libstdc++ -o "%UVM_DPI_STEM%.dll" ^
     "%UVM_DPI_OBJ_DIR%\uvm_dpi.o" "%UVM_DPI_OBJ_DIR%\regex_compat.o" "%UVM_DPI_OBJ_DIR%\libmtipli.a"
 if errorlevel 1 (
     echo [uvm-dpi] ERROR: DPI DLL link failed using the generated mtipli import library.
