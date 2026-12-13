@@ -505,7 +505,16 @@ module i2c_controller_fsm (
                 fmt_fifo_rready_o <= 1'b1;
                 tcount_q  <= 16'd0;
                 bit_idx_q <= 4'd0;
-                state_q   <= fmt_start ? ST_SETUP_START : ST_CLOCK_LOW;
+                if (fmt_start) begin
+                  state_q <= ST_SETUP_START;
+                end else begin
+                  // NACK_HOLD leaves SDA released while SCL is high. When the
+                  // recovery entry has no START, begin its first data bit as
+                  // SCL goes low; otherwise a zero MSB can be sampled as one.
+                  scl_o   <= 1'b0;
+                  sda_o   <= fmt_readb ? 1'b1 : fmt_byte[7];
+                  state_q <= ST_CLOCK_LOW;
+                end
               end
             end
           end
