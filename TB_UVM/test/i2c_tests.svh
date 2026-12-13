@@ -46,7 +46,7 @@ class i2c_prot_sweep_seq extends apb_base_seq;
       if (back !== data)
         `uvm_error("PROT_SEQ", $sformatf("PPROT=%0d changed the stored value: 0x%08h", p, back))
     end
-    do_write(addr, 32'h0, 4'hF);
+    do_write(addr, 32'h0, 4'hF, 0, err);
   endtask
 endclass
 

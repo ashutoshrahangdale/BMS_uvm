@@ -215,10 +215,11 @@ class i2c_coverage extends uvm_component;
   i2c_cov_bus   bus_cov;
   i2c_cov_probe probe_cov;
 
-  // sampled by tests at the moment they observe the event
+  // sampled by tests at the moment they observe the event. Coverage tools
+  // require integral coverpoint expressions, so names are mapped to IDs.
   bit [14:0]    intr_sample = 15'd0;
-  string        feature_name = "NONE";
-  string        error_name   = "NONE";
+  int unsigned  feature_id = 0;
+  int unsigned  error_id   = 0;
 
   covergroup cg_intr;
     option.per_instance = 1;
@@ -246,34 +247,34 @@ class i2c_coverage extends uvm_component;
 
   covergroup cg_feature;
     option.per_instance = 1;
-    cp_feature: coverpoint feature_name {
-      bins dma_tx        = {"DMA_TX"};
-      bins dma_rx        = {"DMA_RX"};
-      bins filter_bypass = {"FILTER_BYPASS"};
-      bins filter_2      = {"FILTER_2"};
-      bins filter_4      = {"FILTER_4"};
-      bins filter_8      = {"FILTER_8"};
-      bins filter_16     = {"FILTER_16"};
-      bins recovery      = {"RECOVERY"};
-      bins host_timeout  = {"HOST_TIMEOUT"};
-      bins tgt_timeout   = {"TGT_TIMEOUT"};
-      bins ack_ctrl      = {"ACK_CTRL"};
-      bins tx_stretch    = {"TX_STRETCH"};
-      bins arb_lost      = {"ARB_LOST"};
-      bins llpbk         = {"LLPBK"};
-      bins ovrd          = {"OVRD"};
-      bins id10          = {"ID10"};
-      bins gc            = {"GC"};
+    cp_feature: coverpoint feature_id {
+      bins dma_tx        = {1};
+      bins dma_rx        = {2};
+      bins filter_bypass = {3};
+      bins filter_2      = {4};
+      bins filter_4      = {5};
+      bins filter_8      = {6};
+      bins filter_16     = {7};
+      bins recovery      = {8};
+      bins host_timeout  = {9};
+      bins tgt_timeout   = {10};
+      bins ack_ctrl      = {11};
+      bins tx_stretch    = {12};
+      bins arb_lost      = {13};
+      bins llpbk         = {14};
+      bins ovrd          = {15};
+      bins id10          = {16};
+      bins gc            = {17};
     }
-    cp_error: coverpoint error_name {
-      bins none        = {"NONE"};
-      bins pstrb       = {"PSTRB"};
-      bins alias_error = {"ALIAS"};
-      bins no_start    = {"NO_START"};
-      bins fmt_illegal = {"FMT_ILLEGAL"};
-      bins fifo_full   = {"FIFO_FULL"};
-      bins timing_zero = {"TIMING_ZERO"};
-      bins stretch_to  = {"STRETCH_TO"};
+    cp_error: coverpoint error_id {
+      bins none        = {0};
+      bins pstrb       = {1};
+      bins alias_error = {2};
+      bins no_start    = {3};
+      bins fmt_illegal = {4};
+      bins fifo_full   = {5};
+      bins timing_zero = {6};
+      bins stretch_to  = {7};
     }
   endgroup
 
@@ -297,12 +298,43 @@ class i2c_coverage extends uvm_component;
   endfunction
 
   function void sample_feature(string f);
-    feature_name = f;
+    error_id = 0;
+    case (f)
+      "DMA_TX":        feature_id = 1;
+      "DMA_RX":        feature_id = 2;
+      "FILTER_BYPASS": feature_id = 3;
+      "FILTER_2":      feature_id = 4;
+      "FILTER_4":      feature_id = 5;
+      "FILTER_8":      feature_id = 6;
+      "FILTER_16":     feature_id = 7;
+      "RECOVERY":      feature_id = 8;
+      "HOST_TIMEOUT":  feature_id = 9;
+      "TGT_TIMEOUT":   feature_id = 10;
+      "ACK_CTRL":      feature_id = 11;
+      "TX_STRETCH":    feature_id = 12;
+      "ARB_LOST":      feature_id = 13;
+      "LLPBK":         feature_id = 14;
+      "OVRD":          feature_id = 15;
+      "ID10":          feature_id = 16;
+      "GC":            feature_id = 17;
+      default:          feature_id = 0;
+    endcase
     cg_feature.sample();
   endfunction
 
   function void sample_error(string e);
-    error_name = e;
+    feature_id = 0;
+    case (e)
+      "NONE":        error_id = 0;
+      "PSTRB":       error_id = 1;
+      "ALIAS":       error_id = 2;
+      "NO_START":    error_id = 3;
+      "FMT_ILLEGAL": error_id = 4;
+      "FIFO_FULL":   error_id = 5;
+      "TIMING_ZERO": error_id = 6;
+      "STRETCH_TO":  error_id = 7;
+      default:        error_id = 0;
+    endcase
     cg_feature.sample();
   endfunction
 

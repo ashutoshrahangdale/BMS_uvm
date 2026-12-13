@@ -423,8 +423,6 @@ class i2c_fifo_vseq extends i2c_base_vseq;
   task body();
     uvm_reg_data_t v;
     fmt_entry_s e;
-    bit [31:0] raw;
-    acq_entry_s ae;
 
     flush_all_fifos();
     ral_rd("STATUS", v);
@@ -465,7 +463,6 @@ class i2c_fifo_vseq extends i2c_base_vseq;
       `uvm_error("VSEQ", "TX FIFO exceeded its depth")
 
     // RDATA from a full RX FIFO is fine; from an empty one it is documented (O6)
-    void'(raw); void'(ae);
     flush_all_fifos();
   endtask
 endclass
