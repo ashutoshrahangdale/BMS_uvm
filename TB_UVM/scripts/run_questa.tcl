@@ -17,32 +17,41 @@ puts "== Questa run: TEST=$TEST SEED=$SEED GUI=$GUI =="
 file mkdir logs
 file mkdir waves
 
-if {![file exists work]} { vlib work }
+if {[file exists work]} { file delete -force work }
+vlib work
 
-# Use Questa's precompiled mtiUvm package (including DPI support); the source
-# directory is still needed for uvm_macros.svh. Set UVM_SRC to your install's
-# <questasim>/verilog_src/uvm-1.2/src if it is somewhere else.
+# Compile the Accellera UVM 1.2 package from source. Never select mtiUvm:
+# some Questa releases map it to UVM 1.1d, which is API-incompatible here.
 if {![info exists UVM_SRC]} {
     if {[info exists env(UVM_SRC)]} {
         set UVM_SRC $env(UVM_SRC)
     } elseif {[info exists env(QUESTA_HOME)]} {
         set UVM_SRC $env(QUESTA_HOME)/verilog_src/uvm-1.2/src
     } else {
-        set UVM_SRC ""
+        error "Set UVM_SRC to the UVM 1.2 source directory (must contain uvm_pkg.sv)"
     }
 }
-puts "== using Questa's precompiled UVM 1.2 library (mtiUvm) with its DPI support"
-
-# RTL: Verilog-2001, no -sv.  TB: -sv -mfcu (the interfaces live in $unit).
-vlog -mfcu -work work -f rtl.f -l logs/vlog_rtl.log
-if {$UVM_SRC eq ""} {
-    vlog -sv -mfcu -cuname i2c_uvm_tb -work work -L mtiUvm -f tb.f -l logs/vlog_tb.log
-} else {
-    vlog -sv -mfcu -cuname i2c_uvm_tb -work work -L mtiUvm +incdir+$UVM_SRC -f tb.f -l logs/vlog_tb.log
+if {![file exists $UVM_SRC/uvm_pkg.sv]} {
+    error "UVM 1.2 package source not found: $UVM_SRC/uvm_pkg.sv"
 }
+if {[info exists env(UVM_DPI_LIB)]} {
+    set UVM_DPI_LIB $env(UVM_DPI_LIB)
+} else {
+    set UVM_DPI_LIB [file normalize lib/uvm_dpi]
+}
+set UVM_DPI_FILE "${UVM_DPI_LIB}[info sharedlibextension]"
+if {![file exists $UVM_DPI_FILE]} {
+    error "UVM 1.2 DPI library missing: $UVM_DPI_FILE (build it from the same UVM_SRC first)"
+}
+puts "== compiling UVM 1.2 source from $UVM_SRC"
+
+# RTL: Verilog-2001, no -sv. TB: -sv -mfcu (interfaces live in $unit).
+vlog -sv -work work +incdir+$UVM_SRC $UVM_SRC/uvm_pkg.sv -l logs/vlog_uvm.log
+vlog -mfcu -work work -f rtl.f -l logs/vlog_rtl.log
+vlog -sv -mfcu -cuname i2c_uvm_tb -work work +incdir+$UVM_SRC -f tb.f -l logs/vlog_tb.log
 
 if {$GUI} {
-    vsim -gui -work work -L mtiUvm -voptargs=+acc -suppress 10587 \
+    vsim -gui -work work -sv_lib $UVM_DPI_LIB -voptargs=+acc -suppress 10587 \
          -wlf waves/${TEST}.wlf \
          +UVM_TESTNAME=$TEST +UVM_VERBOSITY=$VERBOSITY +WAVE \
          -sv_seed $SEED \
@@ -56,7 +65,7 @@ if {$GUI} {
     add wave -position insertpoint sim:/i2c_tb_top/prb/*
     run -all
 } else {
-    vsim -c -work work -L mtiUvm -voptargs=+acc -suppress 10587 -l logs/${TEST}__seed${SEED}.log \
+    vsim -c -work work -sv_lib $UVM_DPI_LIB -voptargs=+acc -suppress 10587 -l logs/${TEST}__seed${SEED}.log \
          +UVM_TESTNAME=$TEST +UVM_VERBOSITY=$VERBOSITY +WAVE \
          -sv_seed $SEED work.i2c_tb_top
     onerror {quit -f -code 1}

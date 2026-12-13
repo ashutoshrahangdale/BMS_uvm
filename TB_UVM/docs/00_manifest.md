@@ -146,8 +146,9 @@ Decisions taken in this batch:
 | File | Contents |
 |---|---|
 | `run_windows.bat` | Root one-click entry: compile + one test (batch or GUI), `pause` on completion. |
-| `questa/win/setup_env.bat` | Finds QuestaSim (`PATH`, `QUESTA_HOME`, `C:\questasim64_*`, `%ProgramFiles%\questa*`) and the UVM 1.2 sources; sets `TB_ROOT`, `UVM_SRC`, `UVM_PKG`, `UVM_LIB_OPT`. |
-| `questa/win/compile.bat` | `vlib` + RTL (Verilog-2001, no `-sv`) + TB (`-sv -mfcu -cuname i2c_uvm_tb`, `-L mtiUvm`); `compile.bat COVER` adds `+cover=bcesxf`. Logs per step. |
+| `questa/win/setup_env.bat` | Finds QuestaSim and requires a UVM 1.2 source tree; sets `TB_ROOT`, `QUESTA_HOME`, `UVM_SRC`, and `UVM_DPI_LIB`. Never silently falls back to built-in `mtiUvm` (which may be UVM 1.1d). |
+| `questa/win/build_uvm_dpi.bat` | Builds a Windows UVM 1.2 DPI DLL from the selected UVM source using a compatible C++ compiler, or accepts an explicit matching `UVM_DPI_LIB`. |
+| `questa/win/compile.bat` | Rebuilds DPI, compiles UVM 1.2 source into `work`, then RTL (Verilog-2001) and TB (`-sv -mfcu -cuname i2c_uvm_tb`); `compile.bat COVER` adds `+cover=bcesxf`. Logs per step. |
 | `questa/win/run.bat` | One test: `[test] [seed] [BATCH|GUI] [pclk] [COVER]`, retains HDL visibility with `-voptargs=+acc` and suppresses its performance-only vopt warning, PASS/FAIL from the UVM report line, nonzero exit on failure. |
 | `questa/win/regress.bat` + `regress.ps1` | The 58-run matrix from `tests.list` (per-test seed counts + 3 PCLK sweeps) -> `logs\regress_summary.csv`, exit code = number of failures. |
 | `questa/win/coverage.bat` | `vcover` detailed + summary + HTML reports. |
@@ -162,9 +163,9 @@ Changes to existing files that this needed:
   documented 25/50/200 MHz sweeps were impossible with the previous hard-coded
   10 ns); the plusarg read, `config_db` sets and `run_test` moved into one
   initial block (they were in three, which races the build phase).
-* `Makefile`, `scripts/run_questa.tcl`: use Questa's precompiled `mtiUvm`
-  package (including DPI support), pass the matching UVM macro include dir, and
-  compile the testbench with `-mfcu` and a named compilation unit.
+* `Makefile`, `scripts/run_questa.sh`, and `scripts/run_questa.tcl`: compile
+  UVM 1.2 package source instead of relying on version-ambiguous `mtiUvm`, and
+  link the matching UVM DPI library when running.
 * `scripts/run_questa.ps1`: now a shim onto `questa/win` — its own copy had
   defaulted to `i2c_reg_access_test`, a test that does not exist.
 

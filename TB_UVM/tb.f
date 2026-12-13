@@ -4,7 +4,7 @@
 //   2. SVA + bind  (bind target module must already be compiled)
 //   3. package     (all UVM classes)
 //   4. top module
-// UVM itself is supplied by the simulator (-uvm / -ntb_opts uvm-1.2 / mtiUvm).
+// UVM 1.2 is compiled from the selected source tree before this file list.
 //-----------------------------------------------------------------------------
 +incdir+if
 +incdir+env

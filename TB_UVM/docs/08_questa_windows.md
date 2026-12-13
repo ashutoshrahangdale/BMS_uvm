@@ -19,7 +19,8 @@ the exact fix for each, and §8 tells you what to send me if one isn't there.
 |---|---|---|
 | QuestaSim **10.7c or newer** | it ships the UVM **1.2** sources under `<install>\verilog_src\uvm-1.2\src`. Older installs carry UVM 1.1d, which this environment does not target. | `vlog -version` |
 | a licence for `vsim` | compiling needs no licence; simulating does | `vsim -c -do "quit -f"` |
-| nothing else | no GNU make, no bash, no Python, no Perl. `regress.bat` uses the PowerShell that ships with Windows. | — |
+| compatible C++ compiler for DPI | builds UVM 1.2's `uvm_dpi.dll`; use Questa's bundled MinGW when present, or set `UVM_DPI_COMPILER` / `UVM_DPI_LIB` | `where g++` or check the Questa install |
+| nothing else | no GNU make, bash, Python, or Perl required; `regress.bat` uses Windows PowerShell | — |
 
 The testbench is UVM 1.2 / IEEE 1800-2012. VCS works too
 (`scripts/run_vcs.sh`), but on Windows the path below is the one that was
@@ -48,9 +49,8 @@ regress.bat                               :: all 37 tests, 58 runs
 `compile.bat` prints three progress lines and then:
 
 ```
-[compile] OK -- library work is ready.
-[compile] next:  run.bat i2c_smoke_test 1        (batch)
-[compile]        run.bat i2c_smoke_test 1 GUI    (waveforms)
+[compile] OK -- UVM 1.2, RTL, and testbench are compiled in work.
+[compile] next: run.bat i2c_smoke_test 1
 ```
 
 `run.bat` prints one of:
@@ -67,38 +67,47 @@ regress.bat                               :: all 37 tests, 58 runs
 
 ## 3. What the scripts do, and why each detail is there
 
-### `setup_env.bat` — finds QuestaSim and UVM
+### `setup_env.bat` — finds QuestaSim and UVM 1.2 sources
 
-Called by every other script; it sets `TB_ROOT`, `QUESTA_HOME` (if it had to
-guess), `UVM_SRC`/`UVM_PKG` and `UVM_LIB_OPT`, and it never changes your
-working directory. Search order: `vlog` already on `PATH` → `%QUESTA_HOME%` →
-`C:\questasim64_*` → `C:\questa_*` → `C:\questasim_*` → `%ProgramFiles%\questa*`.
-UVM macros are looked for at `<install>\verilog_src\uvm-1.2\src` (derived from
-the directory `vlog.exe` was found in). The package itself is loaded from
-Questa's precompiled `mtiUvm` library, which supplies the UVM DPI functions.
+Called by each Windows entry point. It discovers `vlog.exe`, resolves
+`QUESTA_HOME`, and requires a source directory containing both `uvm_pkg.sv`
+and `uvm_macros.svh`. It searches
+`<QUESTA_HOME>\verilog_src\uvm-1.2\src`; set `UVM_SRC` explicitly when
+using a separately installed Accellera UVM 1.2 tree. It deliberately fails
+rather than silently selecting `mtiUvm`: on Questa 2024.1 the `mtiUvm` library
+reported by the user is UVM 1.1d, not the UVM 1.2 API this testbench uses.
 
-### `compile.bat` — RTL and testbench compile steps
+`UVM_DPI_LIB` optionally sets the output library path (without `.dll`), and
+`UVM_DPI_COMPILER` optionally selects a compatible `g++`. The default library
+is `TB_UVM\lib\uvm_dpi.dll`.
+
+### `compile.bat` — UVM 1.2, RTL, and testbench
+
+The script rebuilds the UVM DPI DLL from the *same* source tree, compiles the
+UVM 1.2 package into `work`, then compiles the RTL and testbench:
 
 ```bat
 vlib work
-vlog       -mfcu -work work -f questa\win\rtl.f -l logs\vlog_rtl.log
-vlog -sv -mfcu -cuname i2c_uvm_tb -work work -L mtiUvm +incdir+if ... -f questa\win\tb.f -l logs\vlog_tb.log
+vlog -sv -work work +incdir+<UVM_SRC> <UVM_SRC>\uvm_pkg.sv
+vlog       -mfcu -work work -f questa\win\rtl.f
+vlog -sv -mfcu -cuname i2c_uvm_tb -work work -f questa\win\tb.f
 ```
 
-Four decisions that matter:
+`build_uvm_dpi.bat` uses Questa's bundled MinGW compiler when present, or
+`UVM_DPI_COMPILER`. The output DLL is loaded by every run using `-sv_lib`; it
+must be compiled from the selected UVM 1.2 sources. A UVM 1.1d DPI library is
+not interchangeable because the command-line DPI signatures changed between
+releases. If there is no suitable compiler in your Questa install, supply a
+matching UVM 1.2 DLL using `UVM_DPI_LIB` or configure `UVM_DPI_COMPILER`.
 
-* **UVM uses Questa's precompiled `mtiUvm` library.** The package provides the
-  DPI functions UVM needs at runtime; the matching source directory is used only
-  for `uvm_macros.svh`.
-* **`-mfcu` is not optional.** The five interfaces are declared in `$unit` and
-  are used by the package *and* by the top module. With one compilation unit
-  per file, `virtual apb_if` inside the package cannot see `apb_if`, and the
-  error ("identifier not declared") appears about 4,000 lines away from the
-  cause.
-* **RTL is compiled as Verilog-2001, without `-sv`.** That is what the RTL is;
-  forcing `-sv` changes the meaning of a few keywords.
-* **`work\` is deleted first.** A stale library is the single most common
-  reason a change "did nothing" — `vlog` happily keeps the old unit.
+Other important compile details:
+
+* **`-mfcu` is not optional for the testbench.** The five interfaces are
+  declared in `$unit` and used by the package and top module.
+* **RTL is compiled as Verilog-2001, without `-sv`.**
+* **`work\` is rebuilt from scratch.** This avoids stale package units.
+* The enum transaction fields use UVM's `uvm_field_enum` macros, rather than
+  integer field macros, so enum values are not implicitly converted.
 
 `compile.bat COVER` adds `+cover=bcesxf` (branch, condition, expression, FSM,
 statement, toggle) to RTL and TB.
@@ -106,7 +115,7 @@ statement, toggle) to RTL and TB.
 ### `run.bat <test> <seed> [BATCH|GUI] [pclk_mhz] [COVER]`
 
 ```bat
-vsim -c -work work -voptargs=+acc -suppress 10587 -l logs\<test>__seed<n>.log ^
+vsim -c -work work -sv_lib "%UVM_DPI_LIB%" -voptargs=+acc -suppress 10587 -l logs\<test>__seed<n>.log ^
      +UVM_TESTNAME=<test> -sv_seed <n> +UVM_VERBOSITY=UVM_LOW [+PCLK_MHZ=<m>] ^
      -do "run -all; quit -f" work.i2c_tb_top
 ```
@@ -205,10 +214,10 @@ the table in `docs\07_closure.md` §2.
 | `** Error: (vlog-13069) ... near "virtual"` in a `*.svh` | compiled without `-sv` | use `compile.bat`; it passes `-sv` for the TB and not for the RTL |
 | `** Error: (vlog-2163) ... Interface "apb_if" not found` / `identifier 'apb_if' not declared` in `i2c_uvm_pkg.sv` | files compiled as separate compilation units | add `-mfcu` (already in `compile.bat`) |
 | `** Error: (vlog-2583) Failed to find 'uvm_macros.svh'` | UVM include dir missing | `set UVM_SRC=<install>\verilog_src\uvm-1.2\src` before `compile.bat` |
-| `** Error: (vlog-13069) ... near "uvm_pkg"` while compiling TB | Questa's `mtiUvm` library is not mapped or is older than UVM 1.2 | use a Questa 10.7c+ installation with its UVM 1.2 `mtiUvm` library |
+| `vlog` reports missing `uvm_pkg` or UVM APIs do not match | UVM 1.2 package was not compiled, or a mismatched simulator UVM is being selected | run `compile.bat`; it compiles the discovered UVM 1.2 `uvm_pkg.sv` source into `work` and never uses `mtiUvm` |
 | `** Error: (vsim-3170) Could not find 'work.i2c_tb_top'` | compilation failed earlier | read `logs\vlog_tb.log`; the run cannot work until it is clean |
 | `** Warning: (vsim-3015) ... port size does not match` on a TB bind | a port width in an SVA bind disagrees with the RTL | the checker's §[2c] normally prevents this; send me the line |
-| `** Error: (vsim-19) Failed to access library 'mtiUvm'` | Questa's precompiled UVM library is missing from the library map | use a full QuestaSim installation (not just standalone executables) and rerun `setup_env.bat` |
+| DPI import symbols are unresolved at simulation startup | Missing/mismatched UVM DPI DLL | rebuild with `compile.bat`; verify `UVM_DPI_LIB` and `UVM_DPI_COMPILER` point to a UVM 1.2-compatible build |
 | `# ** Fatal: (vsim-3421) Value -1 is out of range` in a randomize call | a constraint made a field unsolvable | note the test and seed, send me the log — this is a real TB bug |
 | `Fatal: (SIGSEGV)` inside `uvm_reg` | usually a backdoor path that does not exist in a rebuilt RTL | the RAL root is `i2c_tb_top.dut`; re-check `docs\05_ral.md` §9 if the RTL changed |
 | simulation runs forever | the watchdog is 20 ms of simulated time (`+TIMEOUT_NS`) and should fire with `TB_WATCHDOG` | if it never fires, the clock stopped: check `+PCLK_MHZ` is not `0` |

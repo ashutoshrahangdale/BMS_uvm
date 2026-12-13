@@ -42,9 +42,11 @@ questa\win\coverage.bat                  :: coverage reports (after compile.bat 
 ```
 
 `run_windows.bat` and everything under `questa\win\` discover QuestaSim and
-the UVM 1.2 macro sources, use Questa's precompiled `mtiUvm` library for the
-package and DPI support, and decide PASS/FAIL from the UVM report line rather
-than from `vsim`'s exit code. Full manual,
+compile the installed Accellera UVM 1.2 package source plus its matching DPI
+DLL. They intentionally do not use `mtiUvm`, which can resolve to UVM 1.1d
+(e.g. Questa 2024.1), and decide PASS/FAIL from the UVM report line rather than
+from `vsim`'s exit code. A compatible C++ compiler is required to build the DPI
+DLL unless `UVM_DPI_LIB` points to an existing UVM 1.2 DLL. Full manual,
 troubleshooting table and expected first-run errors:
 **`docs/08_questa_windows.md`** (one-page version:
 `questa\win\README.txt`).
@@ -188,7 +190,9 @@ to make them go away:
 
 ## Requirements
 
-* QuestaSim 10.7c+ with UVM 1.2 (`-L mtiUvm` or a compiled `uvm_pkg`).
+* QuestaSim with the Accellera UVM 1.2 source tree and matching DPI library;
+  compile UVM from source (do not rely on version-ambiguous `mtiUvm`).
+  Windows also needs a compatible C++ compiler unless `UVM_DPI_LIB` is supplied.
   `+UVM_TESTNAME` and `-sv_seed` are used as shipped.
 * Or VCS with `-ntb_opts uvm-1.2`.
 * GNU make, bash for the regression scripts (Windows: use the `.ps1`).

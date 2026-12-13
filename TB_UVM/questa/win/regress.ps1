@@ -27,6 +27,10 @@ if (-not (Test-Path "work") -or -not (Test-Path "work\_lib")) {
     Write-Host "[regress] no compiled library -- run questa\win\compile.bat first" -ForegroundColor Red
     exit 1
 }
+if (-not $env:UVM_DPI_LIB -or -not (Test-Path ($env:UVM_DPI_LIB + ".dll"))) {
+    Write-Host "[regress] UVM 1.2 DPI DLL missing -- run questa\win\compile.bat first" -ForegroundColor Red
+    exit 1
+}
 New-Item -ItemType Directory -Force -Path "logs\regress" | Out-Null
 
 # ---- parse tests.list: "<name>   # [n] ..."  (lines starting with # are prose)
@@ -71,7 +75,7 @@ foreach ($r in $runs) {
     if ($r.Pclk -gt 0) { $tag = "$($tag)_pclk$($r.Pclk)" }
     $log = "logs\regress\$tag.log"
 
-    $simArgs = @("-c", "-work", "work", "-L", "mtiUvm", "-voptargs=+acc", "-suppress", "10587", "-l", $log,
+    $simArgs = @("-c", "-work", "work", "-sv_lib", $env:UVM_DPI_LIB, "-voptargs=+acc", "-suppress", "10587", "-l", $log,
                  "+UVM_TESTNAME=$($r.Name)", "-sv_seed", $r.Seed,
                  "+UVM_VERBOSITY=UVM_LOW")
     if ($r.Pclk -gt 0) { $simArgs += "+PCLK_MHZ=$($r.Pclk)" }
