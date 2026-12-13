@@ -26,6 +26,12 @@ class apb_base_seq extends uvm_sequence #(apb_seq_item);
     apb_seq_item tr;
     tr = apb_seq_item::type_id::create("apb_wr");
     start_item(tr);
+    // Raw helper calls may intentionally target addresses outside the normal
+    // aligned register map. Set the item's non-rand constraint controls from
+    // the requested address before randomization.
+    tr.allow_high       = (a[11:8] != 4'h0);
+    tr.allow_unmapped   = (a[7:2] > 6'd35);
+    tr.allow_misaligned = (a[1:0] != 2'b00);
     if (!tr.randomize() with {dir == apb_seq_item::APB_WRITE;
                               addr == a; data == d; strb == s; pre_idle == idle;})
       `uvm_fatal("APB_SEQ", "write randomisation failed")
@@ -41,6 +47,11 @@ class apb_base_seq extends uvm_sequence #(apb_seq_item);
     apb_seq_item tr;
     tr = apb_seq_item::type_id::create("apb_rd");
     start_item(tr);
+    // Match the write helper: raw reads also exercise high/misaligned/unmapped
+    // addresses and must not conflict with the default item constraints.
+    tr.allow_high       = (a[11:8] != 4'h0);
+    tr.allow_unmapped   = (a[7:2] > 6'd35);
+    tr.allow_misaligned = (a[1:0] != 2'b00);
     if (!tr.randomize() with {dir == apb_seq_item::APB_READ;
                               addr == a; pre_idle == idle; strb == 4'd0;})
       `uvm_fatal("APB_SEQ", "read randomisation failed")
@@ -241,9 +252,10 @@ class apb_misaligned_seq extends apb_base_seq;
     repeat (num_trans) begin
       tr = apb_seq_item::type_id::create("tr");
       start_item(tr);
-      // allow_misaligned is a non-rand constraint control.
+      // Keep accesses on TIMING0's word lane so the error test exercises
+      // address aliasing without randomly triggering FIFO/control side effects.
       tr.allow_misaligned = 1'b1;
-      if (!tr.randomize() with {addr[1:0] != 2'b00;})
+      if (!tr.randomize() with {addr[7:2] == 6'h0F; addr[1:0] != 2'b00;})
         `uvm_fatal("APB_SEQ", "randomisation failed")
       finish_item(tr);
     end
@@ -264,8 +276,9 @@ class apb_high_addr_seq extends apb_base_seq;
       start_item(tr);
       // allow_high is a non-rand constraint control; set it before randomize.
       tr.allow_high = 1'b1;
-      // PADDR[11:8] != 0 : PSLVERR *and* the low bits still execute (obs #2)
-      if (!tr.randomize() with {addr[11:8] != 4'h0;})
+      // Use TIMING0's harmless 0x3C lane: test high-address decode without
+      // random writes to FIFO ports or controller/target configuration.
+      if (!tr.randomize() with {addr[11:8] != 4'h0; addr[7:0] == 8'h3C;})
         `uvm_fatal("APB_SEQ", "randomisation failed")
       finish_item(tr);
     end
