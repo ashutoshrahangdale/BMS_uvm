@@ -58,10 +58,45 @@ if errorlevel 1 (
     echo [uvm-dpi] Set UVM_DPI_COMPILER to a compatible MinGW g++ executable.
     exit /b 1
 )
-"%UVM_DPI_COMPILER%" -shared -Bsymbolic -static-libgcc -static-libstdc++ -o "%UVM_DPI_STEM%.dll" ^
-    "%UVM_DPI_OBJ_DIR%\uvm_dpi.o" "%UVM_DPI_OBJ_DIR%\regex_compat.o" "%MTI_PLI%"
+
+rem GNU ld needs an import library; passing Questa's PE DLL directly is not
+rem portable across MinGW releases. Generate a GNU import library from exports.
+where gendef >nul 2>nul
 if errorlevel 1 (
-    echo [uvm-dpi] ERROR: DPI DLL link failed. Check compiler architecture and Questa PLI library.
+    echo [uvm-dpi] ERROR: gendef was not found on PATH.
+    echo [uvm-dpi] Install the MSYS2 UCRT64 tools package or add gendef.exe to PATH.
+    exit /b 1
+)
+where dlltool >nul 2>nul
+if errorlevel 1 (
+    echo [uvm-dpi] ERROR: dlltool was not found on PATH. Install MSYS2 binutils.
+    exit /b 1
+)
+pushd "%UVM_DPI_OBJ_DIR%"
+gendef "%MTI_PLI%"
+if errorlevel 1 (
+    popd
+    echo [uvm-dpi] ERROR: could not read exports from %MTI_PLI%.
+    exit /b 1
+)
+if not exist "mtipli.def" (
+    popd
+    echo [uvm-dpi] ERROR: gendef did not create mtipli.def.
+    exit /b 1
+)
+dlltool --dllname mtipli.dll --def mtipli.def --output-lib libmtipli.a
+if errorlevel 1 (
+    popd
+    echo [uvm-dpi] ERROR: failed to create a GNU import library for mtipli.dll.
+    exit /b 1
+)
+popd
+
+"%UVM_DPI_COMPILER%" -shared -Bsymbolic -static-libgcc -static-libstdc++ -o "%UVM_DPI_STEM%.dll" ^
+    "%UVM_DPI_OBJ_DIR%\uvm_dpi.o" "%UVM_DPI_OBJ_DIR%\regex_compat.o" "%UVM_DPI_OBJ_DIR%\libmtipli.a"
+if errorlevel 1 (
+    echo [uvm-dpi] ERROR: DPI DLL link failed using the generated mtipli import library.
+    echo [uvm-dpi] See the linker messages above; verify compiler and Questa architectures match.
     exit /b 1
 )
 if not exist "%UVM_DPI_STEM%.dll" (
