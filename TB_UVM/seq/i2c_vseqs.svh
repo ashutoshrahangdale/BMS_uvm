@@ -485,7 +485,7 @@ class i2c_intr_vseq extends i2c_base_vseq;
 
     ral_wr("INTR_STATE", 32'h0000_7FFF);      // clear everything first
     for (int b = 0; b < 15; b++) begin
-      one = (uvm_reg_data_t)1 << b;
+      one = uvm_reg_data_t'(1) << b;
       ral_wr("INTR_ENABLE", one);             // enable only this source
       ral_rd("INTR_ENABLE", v);
       if (v[14:0] !== one[14:0])
