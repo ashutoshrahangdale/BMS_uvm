@@ -801,6 +801,31 @@ if re.search(r'loopback read: RX level %0d, expected %0d", v\[27:16\]', vseq_txt
 else:
     bad("loopback reads the wrong HOST_FIFO_STATUS field for RX level")
 
+# Target-side received bytes are exposed through ACQ, not controller RX.  The
+# tests must not interpret HOST_FIFO_STATUS[11:0] (FMT level) as target RX.
+tgt_vseq_txt = vseq_txt[vseq_txt.find("class i2c_tgt_respond_vseq"):vseq_txt.find("class i2c_fifo_vseq")]
+if ("Target-side writes are captured in ACQ, not the controller RX FIFO." in tgt_vseq_txt and
+        "TARGET_FIFO_STATUS" in tgt_vseq_txt and "v[27:16]" in tgt_vseq_txt and
+        "v[11:0] < payload.size()" not in tgt_vseq_txt and "v[11:0]" not in reset_test_txt):
+    ok("target-side receive assertions use ACQ; test RX status no longer reads the FMT field")
+else:
+    bad("target receive or HOST FIFO level assertions use an incorrect FIFO/status field")
+
+# OVRD bit 0 enables the override, bit 1 is SCL, and bit 2 is SDA; 0x3 pulls
+# SDA low while releasing SCL.
+if ("ral_wr(\"OVRD\", 32'h3);                    // SDA pulled low, SCL released" in vseq_txt and
+        "dut_write(\"OVRD\", 32'h3);           // TXOVRDEN | SCLVAL, SDA low" in reset_test_txt and
+        "dut_write(\"OVRD\", 32'h5);" not in reset_test_txt):
+    ok("override tests drive SDA low with the correct OVRD bit encoding")
+else:
+    bad("override tests use an incorrect OVRD value for pulling SDA low")
+
+if ("idle_poll_limit = poll_cycles * ((num_bytes + 7) / 8);" in vseq_txt and
+        "wait_controller_idle(poll_cycles * 32, ok);" in vseq_txt):
+    ok("long controller reads scale their idle-poll budget to transfer length")
+else:
+    bad("long controller reads can time out on the ordinary short-read poll budget")
+
 # (10) the two self-sampled coverage groups must be sampled somewhere
 for api in ("sample_interrupt", "sample_feature", "sample_error"):
     if re.search(r"function void %s\(" % api, cov_txt):

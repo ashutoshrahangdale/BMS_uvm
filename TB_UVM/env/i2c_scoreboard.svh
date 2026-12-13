@@ -109,6 +109,10 @@ class i2c_scoreboard extends uvm_scoreboard;
       mode            = cfg.mode;
       fifo_latency    = cfg.fifo_latency;
       probe_enabled   = cfg.has_probe_monitor;
+      if (cfg.tgt_cfg != null) begin
+        ctrl.peer_addr_ack = cfg.tgt_cfg.ack_addr;
+        ctrl.peer_data_ack = cfg.tgt_cfg.ack_data;
+      end
       allow_known_bug = cfg.allow_known_bug;
       known_bug_reason= cfg.known_bug_reason;
     end
@@ -341,6 +345,7 @@ class i2c_scoreboard extends uvm_scoreboard;
           ctrl_enablehost   = tr.data[0];
           ctrl_enabletarget = tr.data[1];
           ctrl_llpbk        = tr.data[2];
+          tgt.ack_ctrl_en   = tr.data[4];
         end
         //----------------------------------------------- target identity
         8'h54: begin      // TARGET_ID
@@ -354,9 +359,9 @@ class i2c_scoreboard extends uvm_scoreboard;
         8'h80: begin      // EXT_CTRL: general call + filter + DMA
           tgt.gc_en = tr.data[0];
         end
-        8'h6C: begin      // TARGET_ACK_CTRL
+        8'h6C: begin      // TARGET_ACK_CTRL live credit / software NACK pulse
           tgt.ack_ctrl_nbytes = tr.data[8:0];
-          tgt.ack_ctrl_en     = tr.data[31];
+          if (tr.data[31]) tgt.sw_nack_armed = 1'b1;
         end
         default: ;
       endcase

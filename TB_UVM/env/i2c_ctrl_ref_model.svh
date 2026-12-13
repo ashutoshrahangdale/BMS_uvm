@@ -68,6 +68,8 @@ class i2c_ctrl_ref_model extends uvm_object;
   //------------------------------------------------------------ state
   bit       in_xfer     = 1'b0;   // a transfer is open (no STOP yet)
   bit       illegal     = 1'b0;   // N1 seen: prediction disabled for this stream
+  bit       peer_addr_ack = 1'b1; // configured external target response
+  bit       peer_data_ack = 1'b1;
   bit [7:0] addr_byte   = 8'h00;
   bus_dir_e cur_dir     = BUS_WRITE;
   int       rd_remaining = 0;     // bytes still to be received
@@ -123,7 +125,7 @@ class i2c_ctrl_ref_model extends uvm_object;
       p.data        = e.fbyte;
       p.addr        = {3'd0, e.fbyte[7:1]};
       p.rw          = e.fbyte[0] ? BUS_READ : BUS_WRITE;
-      p.expect_ack  = 1'b1;          // a NACK here is the target's answer
+      p.expect_ack  = peer_addr_ack; // configured peer response (may NACK address)
       p.byte_index  = 0;
       pred.push_back(p);
 
@@ -165,7 +167,7 @@ class i2c_ctrl_ref_model extends uvm_object;
       p.data       = e.fbyte;
       p.addr       = '0;
       p.rw         = BUS_WRITE;
-      p.expect_ack = 1'b1;
+      p.expect_ack = peer_data_ack;
       p.byte_index = 1;
       pred.push_back(p);
       n_bytes_tx++;
