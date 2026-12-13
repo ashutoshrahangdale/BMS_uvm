@@ -178,7 +178,7 @@ composes these sequences into those tests.
 | `i2c_ral_strobe_seq` | all 16 `PSTRB` values per `plain_rw` register via **raw APB items**, then requires the predictor mirror to equal the hardware value; ends with a full-word RAL write to prove the mirror is usable again. | `i2c_apb_strobe_test` (O1) |
 | `i2c_ral_w1c_seq` | `INTR_ENABLE=0x7FFF`; `INTR_TEST=0x7FFF` -> `INTR_STATE=0x7FFF`; write-0 is a no-op; write-`0x7FFF` clears event bits *and* the sticky status test latches -> `0`; `INTR_TEST` reads 0; W1C of unset event bits is a no-op. | `i2c_intr_map_test`, `i2c_intr_test` |
 | `i2c_ral_access_policy_seq` | reads of the WO registers return 0 without `PSLVERR`; writes to the RO registers are ignored without `PSLVERR`; `VAL` is not zeroed by a write. | `i2c_reg_test`, `i2c_apb_err_test` |
-| `i2c_ral_backdoor_seq` | for the 17 `bd_poke_ok` registers: deposit every field through its HDL path, synchronize the scoreboard's expected value, read through the frontdoor, then write through the frontdoor and read every field back through its path. Plus one peek of `TARGET_NACK_COUNT`. | `i2c_reg_test` (only when the hierarchy is visible) |
+| `i2c_ral_backdoor_seq` | for the 17 `bd_poke_ok` registers: deposit every field through its HDL path, synchronize the scoreboard shadow when the register is in its plain-RW set, read through the frontdoor, then write through the frontdoor and read every field back through its path. Plus one peek of `TARGET_NACK_COUNT`. | `i2c_reg_test` (only when the hierarchy is visible) |
 
 Each sequence keeps `num_checks` / `num_errors` and prints a summary line, so a
 test can assert `seq.num_errors == 0` instead of relying on log scraping.

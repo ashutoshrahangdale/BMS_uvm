@@ -147,16 +147,13 @@ class i2c_scoreboard extends uvm_scoreboard;
   endfunction
 
   // Backdoor register tests deliberately alter storage without an APB write.
-  // Tell the independent shadow the directed value before the sequence checks
-  // it through the frontdoor; normal APB traffic continues to update the
-  // shadow only through write_apb().
+  // Tell the independent shadow the directed value before a frontdoor read
+  // when this register belongs to the shadowed plain-RW set. Other poke-able
+  // registers (for example TIMEOUT_CTRL) are not shadowed or compared here.
+  // Normal APB traffic continues to update the shadow only through write_apb().
   function void note_backdoor_write(string reg_name, bit [31:0] v);
-    if (!i2c_ral_policy::plain_rw_allowed(reg_name)) begin
-      `uvm_error("SB", $sformatf("backdoor shadow update requested for non-RW register %s",
-                                  reg_name))
-      return;
-    end
-    note_shadow(reg_name, v);
+    if (i2c_ral_policy::plain_rw_allowed(reg_name))
+      note_shadow(reg_name, v);
   endfunction
 
   static function bit [7:0] offset_of(string reg_name);
