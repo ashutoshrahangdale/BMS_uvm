@@ -204,7 +204,7 @@ class i2c_ral_model_check_seq extends i2c_ral_base_seq;
               ral.count_fields(), ral.reg_names.size()), UVM_LOW)
     `uvm_info("RAL_SEQ", $sformatf("excluded from generic walks: %s",
               i2c_ral_policy::list2str(i2c_ral_policy::no_reg_tests)), UVM_LOW)
-    summary("i2c_ral_model_check_seq")
+    summary("i2c_ral_model_check_seq");
   endtask
 
 endclass
@@ -241,7 +241,7 @@ class i2c_ral_reset_seq extends i2c_ral_base_seq;
       check_eq({n, " reserved bits"},
                v & ~i2c_ral_policy::readable_mask(n), 32'h0);
     end
-    summary("i2c_ral_reset_seq")
+    summary("i2c_ral_reset_seq");
   endtask
 
 endclass
@@ -285,7 +285,7 @@ class i2c_ral_mirror_seq extends i2c_ral_base_seq;
       n = names[i];
       reg_wr(n, 32'h0, st);
     end
-    summary("i2c_ral_mirror_seq")
+    summary("i2c_ral_mirror_seq");
   endtask
 
 endclass
@@ -319,7 +319,7 @@ class i2c_ral_bit_bash_seq extends i2c_ral_base_seq;
 
       // one-hot walk
       for (bit_i = 0; bit_i < 32; bit_i++) begin
-        one = (uvm_reg_data_t)1 << bit_i;
+        one = uvm_reg_data_t'(1) << bit_i;
         if ((mask & one) == 0) continue;
         reg_wr(n, one, st);
         reg_rd(n, got, st);
@@ -335,7 +335,7 @@ class i2c_ral_bit_bash_seq extends i2c_ral_base_seq;
       reg_rd(n, got, st);
       check_eq({n, " bitbash restore"}, got, 32'h0);
     end
-    summary("i2c_ral_bit_bash_seq")
+    summary("i2c_ral_bit_bash_seq");
   endtask
 
 endclass
@@ -394,7 +394,7 @@ class i2c_ral_strobe_seq extends i2c_ral_base_seq;
     check_eq("TIMING0 full-word readback", v, 32'h000C_000C);
     reg_wr("TIMING0", 32'h0, st);
 
-    summary("i2c_ral_strobe_seq")
+    summary("i2c_ral_strobe_seq");
   endtask
 
 endclass
@@ -449,7 +449,7 @@ class i2c_ral_w1c_seq extends i2c_ral_base_seq;
     check_eq("TARGET_EVENTS W1C no-op", v, 32'h0);
 
     reg_wr("INTR_ENABLE", 32'h0, st);
-    summary("i2c_ral_w1c_seq")
+    summary("i2c_ral_w1c_seq");
   endtask
 
 endclass
@@ -503,7 +503,7 @@ class i2c_ral_access_policy_seq extends i2c_ral_base_seq;
       apb_read(ral.addr_of("VAL"), v2, err);
       check_eq("VAL not zeroed by a write", v2, 32'hFFFF_FFFF);
     end
-    summary("i2c_ral_access_policy_seq")
+    summary("i2c_ral_access_policy_seq");
   endtask
 
 endclass
@@ -599,7 +599,7 @@ class i2c_ral_backdoor_seq extends i2c_ral_base_seq;
       end
     end
 
-    summary("i2c_ral_backdoor_seq")
+    summary("i2c_ral_backdoor_seq");
   endtask
 
 endclass

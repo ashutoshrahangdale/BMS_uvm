@@ -81,12 +81,12 @@ class i2c_ral_policy;
     };
   endfunction
 
-  static function bit in_list(const string q[$], string s);
+  static function bit in_list(input string q[$], input string s);
     foreach (q[i]) if (q[i] == s) return 1'b1;
     return 1'b0;
   endfunction
 
-  static function string list2str(const string q[$]);
+  static function string list2str(input string q[$]);
     string r = "";
     foreach (q[i]) r = {r, (i == 0) ? "" : ", ", q[i]};
     return r;
