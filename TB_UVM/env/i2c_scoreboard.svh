@@ -60,6 +60,7 @@ class i2c_scoreboard extends uvm_scoreboard;
   time            lat_t           = 20ns;   // fifo_latency * pclk_period
   bit             probe_enabled   = 1'b1;
   bit             check_status    = 1'b1;
+  virtual apb_if  apb_vif;
   bit             allow_known_bug = 1'b0;
   string          known_bug_reason = "";
 
@@ -113,6 +114,8 @@ class i2c_scoreboard extends uvm_scoreboard;
     end
     if (uvm_config_db#(time)::get(this, "", "pclk_period", pclk_period))
       ;   // set by the env from the same value the clock generator uses
+    if (!uvm_config_db#(virtual apb_if)::get(this, "", "apb_vif", apb_vif))
+      `uvm_fatal("SB", "apb_vif not set; scoreboard cannot observe DUT reset")
     lat_t = fifo_latency * pclk_period;
     fifo.latency = fifo_latency;
 
@@ -130,6 +133,36 @@ class i2c_scoreboard extends uvm_scoreboard;
     names = i2c_ral_policy::plain_rw;
     foreach (names[i]) shadow[offset_of(names[i])] = 32'h0;
   endfunction
+
+  // Reset the independent models when the DUT's asynchronous reset asserts.
+  // This keeps subsequent APB reads checked against post-reset state rather
+  // than stale pre-reset register/FIFO predictions.
+  function void reset_model_state();
+    reset_shadow();
+    fifo.clear();
+    ctrl.clear();
+    tgt.clear();
+    tgt.addr0 = 7'd0; tgt.mask0 = 7'd0;
+    tgt.addr1 = 7'd0; tgt.mask1 = 7'd0;
+    tgt.gc_addr = 7'd0; tgt.gc_en = 1'b0;
+    tgt.addr10 = 10'd0; tgt.addr10_en = 1'b0;
+    tgt.ack_ctrl_en = 1'b0; tgt.ack_ctrl_nbytes = 0;
+    tgt.nack_count_shadow = 0;
+    ctrl_enablehost = 1'b0;
+    ctrl_enabletarget = 1'b0;
+    ctrl_llpbk = 1'b0;
+    ctrl_read_remaining = 0;
+    target_restart_pending = 1'b0;
+    last_ctrl_state = 4'd0;
+    last_tgt_state = 4'd0;
+  endfunction
+
+  task run_phase(uvm_phase phase);
+    forever begin
+      @(negedge apb_vif.presetn);
+      reset_model_state();
+    end
+  endtask
 
   function void clear_excl();
     excl.delete();
@@ -270,7 +303,7 @@ class i2c_scoreboard extends uvm_scoreboard;
 
       //------------------------------------------------- (b) shadow update
       if (i2c_ral_policy::plain_rw_allowed(nm))
-        note_shadow(nm, tr.data);
+        note_shadow(nm, tr.data & i2c_reg_adapter::wmask(tr.strb));
 
       case (off)
         //----------------------------------------------- FIFO write ports

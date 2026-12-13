@@ -121,9 +121,11 @@ class apb_random_seq extends apb_base_seq;
     repeat (num_trans) begin
       tr = apb_seq_item::type_id::create("tr");
       start_item(tr);
-      if (!tr.randomize() with {allow_unmapped   == local::allow_unmapped;
-                                allow_high       == local::allow_high;
-                                allow_misaligned == local::allow_misaligned;})
+      // These are non-rand knobs on the item; set them before randomizing it.
+      tr.allow_unmapped   = allow_unmapped;
+      tr.allow_high       = allow_high;
+      tr.allow_misaligned = allow_misaligned;
+      if (!tr.randomize())
         `uvm_fatal("APB_SEQ", "randomisation failed")
       finish_item(tr);
     end
@@ -213,7 +215,9 @@ class apb_unmapped_seq extends apb_base_seq;
     repeat (num_trans) begin
       tr = apb_seq_item::type_id::create("tr");
       start_item(tr);
-      if (!tr.randomize() with {allow_unmapped == 1'b1;})
+      // allow_unmapped is a non-rand constraint control, not a random field.
+      tr.allow_unmapped = 1'b1;
+      if (!tr.randomize() with {addr[7:0] > 8'h8C;})
         `uvm_fatal("APB_SEQ", "randomisation failed")
       finish_item(tr);
     end
@@ -232,7 +236,9 @@ class apb_misaligned_seq extends apb_base_seq;
     repeat (num_trans) begin
       tr = apb_seq_item::type_id::create("tr");
       start_item(tr);
-      if (!tr.randomize() with {allow_misaligned == 1'b1;})
+      // allow_misaligned is a non-rand constraint control.
+      tr.allow_misaligned = 1'b1;
+      if (!tr.randomize() with {addr[1:0] != 2'b00;})
         `uvm_fatal("APB_SEQ", "randomisation failed")
       finish_item(tr);
     end
@@ -251,8 +257,10 @@ class apb_high_addr_seq extends apb_base_seq;
     repeat (num_trans) begin
       tr = apb_seq_item::type_id::create("tr");
       start_item(tr);
+      // allow_high is a non-rand constraint control; set it before randomize.
+      tr.allow_high = 1'b1;
       // PADDR[11:8] != 0 : PSLVERR *and* the low bits still execute (obs #2)
-      if (!tr.randomize() with {allow_high == 1'b1; addr[11:8] != 4'h0;})
+      if (!tr.randomize() with {addr[11:8] != 4'h0;})
         `uvm_fatal("APB_SEQ", "randomisation failed")
       finish_item(tr);
     end

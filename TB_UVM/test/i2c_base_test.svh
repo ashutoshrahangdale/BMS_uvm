@@ -74,6 +74,10 @@ class i2c_base_test extends uvm_test;
     //---- configuration, then the environment
     cfg = i2c_env_cfg::type_id::create("cfg");
     cfg.configure_for_mode(dut_mode());
+    // Derived tests customize nested agent settings in configure_cfg(); those
+    // handles must exist before the hook runs, not later in env.build_phase.
+    if (cfg.ctrl_cfg == null) cfg.ctrl_cfg = i2c_ctrl_cfg::type_id::create("ctrl_cfg");
+    if (cfg.tgt_cfg  == null) cfg.tgt_cfg  = i2c_tgt_cfg ::type_id::create("tgt_cfg");
     if (!uvm_config_db#(realtime)::get(this, "", "clk_period_ns", period_ns))
       period_ns = 10.0;
     cfg.pclk_period = period_ns * 1ns;
