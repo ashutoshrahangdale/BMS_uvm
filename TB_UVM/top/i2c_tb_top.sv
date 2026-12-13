@@ -84,10 +84,11 @@ module i2c_tb_top;
   assign i2c.sda_low_dut = ~dut_sda_o;
 
   //------------------------------------------------- internal probes (read-only)
-  assign prb.fmt_lvl    = dut.u_core.fmt_lvl;
-  assign prb.rx_lvl     = dut.u_core.rx_lvl;
-  assign prb.tx_lvl     = dut.u_core.tx_lvl;
-  assign prb.acq_lvl    = dut.u_core.acq_lvl;
+  // FIFO levels are exposed as wires at the i2c_apb_top boundary.
+  assign prb.fmt_lvl    = dut.fmt_lvl;
+  assign prb.rx_lvl     = dut.rx_lvl;
+  assign prb.tx_lvl     = dut.tx_lvl;
+  assign prb.acq_lvl    = dut.acq_lvl;
   assign prb.fmt_full   = dut.u_core.u_fmt_fifo.full_o;
   assign prb.fmt_empty  = dut.u_core.u_fmt_fifo.empty_o;
   assign prb.rx_full    = dut.u_core.u_rx_fifo.full_o;
