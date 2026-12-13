@@ -47,6 +47,7 @@ if not defined UVM_SRC (
 )
 :uvm_found
 for %%I in ("%UVM_SRC%") do set "UVM_SRC=%%~fI"
+echo [setup_env] checking UVM sources: %UVM_SRC%
 if not exist "%UVM_SRC%\uvm_macros.svh" (
     echo [setup_env] ERROR: UVM_SRC must contain uvm_macros.svh: %UVM_SRC%
     exit /b 1
@@ -55,10 +56,8 @@ if not exist "%UVM_SRC%\macros\uvm_version_defines.svh" (
     echo [setup_env] ERROR: cannot confirm UVM version under %UVM_SRC%.
     exit /b 1
 )
-findstr /r /c:"^[ ]*`define UVM_MAJOR_REV 1$" "%UVM_SRC%\macros\uvm_version_defines.svh" >nul
-if errorlevel 1 ( echo [setup_env] ERROR: UVM_SRC is not UVM 1.2 ^(major version mismatch^). & exit /b 1 )
-findstr /r /c:"^[ ]*`define UVM_MINOR_REV 2$" "%UVM_SRC%\macros\uvm_version_defines.svh" >nul
-if errorlevel 1 ( echo [setup_env] ERROR: UVM_SRC is not UVM 1.2 ^(minor version mismatch^). & exit /b 1 )
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$defs = Get-Content -Raw -LiteralPath '%UVM_SRC%\macros\uvm_version_defines.svh'; if ($defs -notmatch '(?m)^\s*`define\s+UVM_MAJOR_REV\s+1(?:\s|$)' -or $defs -notmatch '(?m)^\s*`define\s+UVM_MINOR_REV\s+2(?:\s|$)') { exit 1 }"
+if errorlevel 1 ( echo [setup_env] ERROR: UVM_SRC is not Accellera UVM 1.2. & exit /b 1 )
 
 rem The UVM 1.2 DPI shared library must be built from these same sources.
 rem UVM_DPI_LIB is passed to vsim without the .dll suffix.
