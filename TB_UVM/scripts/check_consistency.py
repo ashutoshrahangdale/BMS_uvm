@@ -684,6 +684,7 @@ else:
 # update the independent scoreboard shadow before the frontdoor readback.
 reg_seq_txt = read("seq/i2c_reg_sequences.svh")
 if ("function void note_backdoor_write(string reg_name" in sb_txt and
+        "if (i2c_ral_policy::plain_rw_allowed(reg_name))" in sb_txt and
         "sb.note_backdoor_write(n, v);" in reg_seq_txt and
         "s5.set_scoreboard(p_sequencer.sb)" in vseq_txt and
         "env.sb, apb_vif" in read("test/i2c_base_test.svh")):
