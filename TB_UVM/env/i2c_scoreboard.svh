@@ -73,6 +73,8 @@ class i2c_scoreboard extends uvm_scoreboard;
   bit ctrl_enablehost   = 1'b0;
   bit ctrl_enabletarget = 1'b0;
   bit ctrl_llpbk        = 1'b0;
+  int unsigned ctrl_read_remaining = 0;
+  bit target_restart_pending = 1'b0;
 
   //----------------------------------------------------------- statistics
   int unsigned n_apb = 0, n_apb_rd = 0, n_apb_wr = 0;
@@ -409,8 +411,11 @@ class i2c_scoreboard extends uvm_scoreboard;
   //=========================================================================
   function void write_bus(i2c_item it);
     pred_sym_s p;
+    fmt_entry_s cmd;
+    acq_entry_s acq;
     bit        dut_is_target, dut_is_controller;
-    bit [7:0]  rx_byte;
+    bit        controller_transmits, target_ack;
+    bit [7:0]  expected_tx, fifo_tx;
 
     n_bus++;
     dut_is_target     = (mode != MODE_CTRL_ONLY);
@@ -425,11 +430,15 @@ class i2c_scoreboard extends uvm_scoreboard;
     if (dut_is_controller && ctrl.pred.size() > 0) begin
       p = ctrl.peek();
       if (it.sym != p.sym ||
-          ((p.sym == SYM_ADDR || p.sym == SYM_DATA) &&
-           (it.data !== p.data || it.ack !== p.expect_ack))) begin
+          ((p.sym == SYM_ADDR) &&
+           (it.data !== p.data || it.ack !== p.expect_ack)) ||
+          ((p.sym == SYM_DATA) &&
+           (it.ack !== p.expect_ack ||
+            (p.rw == BUS_WRITE && it.data !== p.data)))) begin
         n_bus_mismatch++;
         fail("BUS", $sformatf("expected %s, observed %s", pred_sym_str(p), it.convert2string()));
-        // resynchronise on the observed symbol rather than cascading
+        // Read data is supplied by the target, not encoded in the FMT command.
+        // Resynchronise on the observed symbol rather than cascading.
         ctrl.drop_head();
       end else begin
         n_bus_match++;
@@ -438,55 +447,87 @@ class i2c_scoreboard extends uvm_scoreboard;
     end else if (dut_is_controller && ctrl.pred.size() == 0 && !ctrl.illegal) begin
       if (it.sym == SYM_DATA || it.sym == SYM_ADDR) begin
         n_bus_unpredicted++;
-        // A byte nobody commanded: either the FIFO model missed a command or the
-        // DUT invented traffic.  Not fatal-by-default: it is counted and shown.
         fail("BUS", $sformatf("unpredicted symbol %s (no FMT command pending)",
                               it.convert2string()));
+      end
+    end
+
+    //--------------------------------------------- account for consumed FMT entries
+    if (dut_is_controller && (it.sym == SYM_START || it.sym == SYM_RSTART) &&
+        fifo.fmt_q.size() != 0 && fifo.fmt_q[0].start) begin
+      void'(fifo.pop_fmt(cmd));
+    end else if (dut_is_controller && it.sym == SYM_DATA) begin
+      if (it.rw == BUS_READ) begin
+        // READB is one FMT command for many returned data bytes.
+        if (ctrl_read_remaining == 0 && fifo.fmt_q.size() != 0 && fifo.fmt_q[0].readb) begin
+          void'(fifo.pop_fmt(cmd));
+          ctrl_read_remaining = (cmd.fbyte == 8'h00) ? 256 : int'(cmd.fbyte);
+        end
+        if (ctrl_read_remaining != 0) ctrl_read_remaining--;
+      end else if (fifo.fmt_q.size() != 0) begin
+        void'(fifo.pop_fmt(cmd));
       end
     end
 
     //----------------------------------------------------- target side match
     if (dut_is_target) begin
       case (it.sym)
+        SYM_START: target_restart_pending = 1'b0;
+        SYM_RSTART: target_restart_pending = 1'b1;
         SYM_ADDR: begin
-          bit ack_exp;
-          ack_exp = tgt.on_address({3'd0, it.data[7:1]}, it.data[0], it.addr10);
-          if (it.ack !== ack_exp)
+          target_ack = tgt.on_address({3'd0, it.data[7:1]}, it.data[0], it.addr10);
+          if (it.ack !== target_ack)
             fail("BUS", $sformatf("address 0x%02h: DUT ACK=%0b, target model says %0b (%s)",
-                                  it.data[7:1], it.ack, ack_exp, tgt.convert2string()));
+                                  it.data[7:1], it.ack, target_ack, tgt.convert2string()));
+          if (target_ack && tgt.selected) begin
+            acq.signal = target_restart_pending ? ACQ_RESTART : ACQ_START;
+            acq.abyte  = it.data;
+            void'(fifo.push_acq(acq));
+          end
+          target_restart_pending = 1'b0;
         end
         SYM_DATA: begin
-          bit ack_exp;
-          if (tgt.selected) begin
-            ack_exp = tgt.on_data(it.data);
-            if (it.ack !== ack_exp)
+          if (tgt.selected && tgt.dir == BUS_WRITE) begin
+            target_ack = tgt.on_data(it.data);
+            if (it.ack !== target_ack)
               fail("BUS", $sformatf("data 0x%02h: DUT ACK=%0b, target model says %0b",
-                                    it.data, it.ack, ack_exp));
+                                    it.data, it.ack, target_ack));
+            acq.signal = target_ack ? ACQ_NONE : ACQ_NACK;
+            acq.abyte  = it.data;
+            void'(fifo.push_acq(acq));
           end
         end
-        SYM_STOP: tgt.end_transfer();
-        default : ;
+        SYM_STOP: begin
+          if (tgt.selected) begin
+            acq.signal = ACQ_STOP;
+            acq.abyte  = 8'h00;
+            void'(fifo.push_acq(acq));
+          end
+          tgt.end_transfer();
+          target_restart_pending = 1'b0;
+        end
+        default: ;
       endcase
     end
 
     //----------------------------------------------- received / sent bytes
     if (it.sym == SYM_DATA) begin
-      // who received this byte?
-      bit controller_transmits = (it.rw == BUS_WRITE);
-      // in a write transfer the controller transmits and the target receives
-      if (dut_is_target && controller_transmits) begin
-        rx_byte = it.data;
-        void'(fifo.push_rx(rx_byte));
-      end
-      // in a read transfer the target transmits from the TX FIFO ...
-      if (dut_is_target && !controller_transmits) begin
-        bit [7:0] d;
-        void'(fifo.pop_tx(d));
-      end
-      // ... and the controller receives into the RX FIFO
-      if (dut_is_controller && !controller_transmits) begin
-        rx_byte = it.data;
-        void'(fifo.push_rx(rx_byte));
+      controller_transmits = (it.rw == BUS_WRITE);
+      // Only controller reads enter RX. Target-side writes are captured in ACQ.
+      if (dut_is_controller && !controller_transmits)
+        void'(fifo.push_rx(it.data));
+
+      // A target read consumes TX and supplies the byte observed on the bus.
+      if (dut_is_target && tgt.selected && tgt.dir == BUS_READ && !controller_transmits) begin
+        expected_tx = tgt.next_tx_byte();
+        if (fifo.pop_tx(fifo_tx)) begin
+          if (fifo_tx !== expected_tx)
+            fail("FIFO", $sformatf("TX model queues disagree: FIFO=0x%02h target=0x%02h",
+                                   fifo_tx, expected_tx));
+        end
+        if (it.data !== expected_tx)
+          fail("BUS", $sformatf("target transmitted 0x%02h, TX model expected 0x%02h",
+                                it.data, expected_tx));
       end
     end
   endfunction
@@ -501,13 +542,18 @@ class i2c_scoreboard extends uvm_scoreboard;
     if (!probe_enabled) return;
 
     // levels: accept anything inside the window [level(t-latency), level(t)]
-    if (!lvl_ok(pi.fmt_lvl, FIFO_FMT, hi, lo))
+    // The controller fetches an FMT entry before its START/setup timing; the
+    // target fetches TX data before clocking the byte. Bus-derived model events
+    // are observed at the end of those operations, so compare those queues only
+    // while their engines are idle. RX and ACQ transitions are matched at the
+    // decoded data/marker boundary and retain the normal latency window.
+    if (pi.ctrl_state == 4'd0 && !lvl_ok(pi.fmt_lvl, FIFO_FMT, hi, lo))
       fail("PROBE", $sformatf("FMT level %0d outside model window [%0d..%0d]",
                               pi.fmt_lvl, lo, hi));
     if (!lvl_ok(pi.rx_lvl, FIFO_RX, hi, lo))
       fail("PROBE", $sformatf("RX level %0d outside model window [%0d..%0d]",
                               pi.rx_lvl, lo, hi));
-    if (!lvl_ok(pi.tx_lvl, FIFO_TX, hi, lo))
+    if (pi.tgt_state == 4'd0 && !lvl_ok(pi.tx_lvl, FIFO_TX, hi, lo))
       fail("PROBE", $sformatf("TX level %0d outside model window [%0d..%0d]",
                               pi.tx_lvl, lo, hi));
     if (!lvl_ok(pi.acq_lvl, FIFO_ACQ, hi, lo))
