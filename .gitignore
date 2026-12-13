@@ -1,5 +1,6 @@
 # Questa/VCS build and simulation products
 TB_UVM/work/
+TB_UVM/lib/
 TB_UVM/simv_dir/
 TB_UVM/waves/
 TB_UVM/cov_html/

@@ -65,7 +65,7 @@ if not defined UVM_DPI_LIB (
     set "UVM_DPI_LIB=%TB_ROOT%\lib\uvm_dpi"
     set "UVM_DPI_LIB_DEFAULT=1"
 )
-if not defined UVM_DPI_COMPILER if exist "%QUESTA_HOME%\gcc-4.2.1-mingw32vc9\bin\g++.exe" set "UVM_DPI_COMPILER=%QUESTA_HOME%\gcc-4.2.1-mingw32vc9\bin\g++.exe"
+rem UVM_DPI_COMPILER is resolved by build_uvm_dpi.bat; prefer a modern compiler on PATH.
 
 echo [setup_env] TB_ROOT     = %TB_ROOT%
 echo [setup_env] QUESTA_HOME = %QUESTA_HOME%

@@ -5,9 +5,10 @@
  0. REQUIREMENTS
     * QuestaSim with vlog/vsim and the UVM 1.2 source tree, normally at
       <install>\verilog_src\uvm-1.2\src.
-    * A compatible C++ compiler for UVM DPI. The scripts use Questa's bundled
-      MinGW g++ when available; otherwise set UVM_DPI_COMPILER to g++ or set
-      UVM_DPI_LIB to an existing UVM 1.2 DPI DLL (path without .dll).
+    * A C++11-capable MinGW g++ compiler for UVM DPI (normally found on PATH;
+      override with UVM_DPI_COMPILER). The bundled Questa GCC 4.2.1 is too old
+      for the regex shim. Alternatively set UVM_DPI_LIB to a matching UVM 1.2
+      DPI DLL (path without .dll).
     * A Questa licence is needed to run vsim, not to compile.
 
  1. OPEN A COMMAND PROMPT IN THIS FOLDER  (questa\win)
