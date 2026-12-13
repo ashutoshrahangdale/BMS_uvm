@@ -482,7 +482,9 @@ module i2c_target_fsm (
           TI_WACK: begin
             if (!ack_in_prog_q) begin
               if (nacked_q || stretch_to_q) begin
-                // transaction NACK'd: NACK all further data
+                // transaction NACK'd: NACK all further data and count each
+                // target-generated data NACK in TARGET_NACK_COUNT.
+                target_nack_pulse_o <= 1'b1;
                 nacked_q      <= 1'b1;
                 stretching_q  <= 1'b0;
                 ack_ctrl_str_q<= 1'b0;

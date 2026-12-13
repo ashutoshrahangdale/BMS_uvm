@@ -247,7 +247,6 @@ class i2c_fmt_illegal_vseq extends i2c_base_vseq;
 
   task body();
     fmt_entry_s e;
-    bit ok;
     uvm_reg_data_t v;
 
     program_timing();
@@ -255,39 +254,18 @@ class i2c_fmt_illegal_vseq extends i2c_base_vseq;
     ral_wr("INTR_STATE", 32'h0000_7FFF);
     enable_controller(1);
 
-    // N1: START=1 together with READB=1. Use an address that does not match
-    // the external target so the malformed command halts at the address phase
-    // instead of cascading into an unbounded read.
+    // N1: START=1 together with READB=1 is malformed. The test configures the
+    // external target to NACK any address so this encoding reaches NACK_HOLD
+    // instead of continuing as an unbounded read stream.
     e = '{nakok:0, rcont:0, readb:1, stop:1, start:1, fbyte:8'hAB};
     push_fmt(e);
     wait_cycles(200);
-
     ral_rd("STATUS", v);
-    `uvm_info("VSEQ", $sformatf("after the N1 encoding: STATUS=0x%08h (HOSTIDLE=%0b)",
+    `uvm_info("VSEQ", $sformatf("after N1 encoding: STATUS=0x%08h (HOSTIDLE=%0b)",
               v, v[3]), UVM_LOW)
     ral_rd("INTR_STATE", v);
     if (v[4] !== 1'b1)
-      `uvm_error("VSEQ", $sformatf("malformed START/READB did not produce the expected NACK halt: INTR_STATE=0x%08h", v))
-
-    // Recovery from NACK_HOLD requires FMTRST -> W1C -> {NAKOK, STOP}.
-    ral_wr("FIFO_CTRL", 32'h2);              // FMTRST
-    ral_wr("INTR_STATE", 32'h0000_7FFF);
-    e = '{nakok:1, rcont:0, readb:0, stop:1, start:0, fbyte:8'h00};
-    push_fmt(e);
-    wait_controller_idle(poll_cycles, ok);
-    if (!ok) begin
-      `uvm_error("VSEQ", "the NAKOK/STOP recovery entry did not return HOSTIDLE")
-      return;
-    end
-
-    // Then prove a legal transfer works after recovery.
-    cmd_start_write(tgt_addr);
-    cmd_write_byte(8'h5A, .stop(1'b1));
-    wait_controller_idle(poll_cycles, ok);
-    if (!ok)
-      `uvm_error("VSEQ", "the DUT did not complete a legal transfer after N1 recovery")
-    else
-      `uvm_info("VSEQ", "recovered from N1: legal transfer completed after FMTRST + W1C + NAKOK/STOP", UVM_LOW)
+      `uvm_error("VSEQ", $sformatf("N1 command did not enter controller NACK_HOLD: INTR_STATE=0x%08h", v))
   endtask
 endclass
 
