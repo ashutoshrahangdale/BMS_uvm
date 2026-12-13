@@ -687,10 +687,11 @@ if ("current_dir   = d[0] ? BUS_READ : BUS_WRITE;" in bus_mon_txt and
         "if (dut_is_controller && !controller_transmits)" in sb_txt and
         "void'(fifo.push_acq(acq));" in sb_txt and
         "last_ctrl_state == 4'd0 && last_tgt_state == 4'd0" in sb_txt and
-        "pi.tgt_state == 4'd0 && !lvl_ok(pi.acq_lvl" in sb_txt):
-    ok("bus direction, FIFO accounting, and idle-state scoreboarding are wired")
+        "8'h30: begin" in sb_txt and
+        "target_fifo_status_word_at(t - lat_t)" in sb_txt):
+    ok("bus direction, FIFO accounting, and timing-aware APB checks are wired")
 else:
-    bad("bus direction, FIFO accounting, or idle-state scoreboarding is incomplete")
+    bad("bus direction, FIFO accounting, or timing-aware APB checks are incomplete")
 
 # (9) HOST_FIFO_STATUS stores RX level in bits [27:16], not [11:0].
 if re.search(r'loopback read: RX level %0d, expected %0d", v\[27:16\]', vseq_txt):
