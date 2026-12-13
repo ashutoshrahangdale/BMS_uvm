@@ -461,8 +461,8 @@ endclass
 
 //--------------------------------------------------------------------------
 // i2c_fmt_illegal_enc_test -- finding N1: READB on the START/address entry.
-// The RTL breaks that transfer (documented deviation); the assertion is that
-// the DUT recovers afterwards and that no legal traffic was invented.
+// NACK the malformed address deterministically, then clear CONTROLLER_EVENTS,
+// issue NAKOK/STOP recovery, and prove that a legal transfer succeeds.
 //--------------------------------------------------------------------------
 class i2c_fmt_illegal_enc_test extends i2c_base_test;
   `uvm_component_utils(i2c_fmt_illegal_enc_test)
@@ -476,15 +476,36 @@ class i2c_fmt_illegal_enc_test extends i2c_base_test;
   endfunction
 
   virtual function void configure_cfg();
-    cfg.tgt_cfg.addr0 = 7'h50;
-    cfg.tgt_cfg.mask0 = 7'h7F;
+    cfg.tgt_cfg.addr0    = 7'h50;
+    cfg.tgt_cfg.mask0    = 7'h7F;
+    cfg.tgt_cfg.ack_addr = 1'b0; // ensure malformed READB/address reaches NACK_HOLD
   endfunction
 
   virtual task run_scenario();
     i2c_fmt_illegal_vseq iv;
+    i2c_ctrl_write_vseq legal;
+    fmt_entry_s recovery;
+    bit idle_found;
+
     iv = i2c_fmt_illegal_vseq::type_id::create("n1");
     iv.tgt_addr = 7'h50;
     iv.start(vsqr);
+
+    // The halt is cleared through CONTROLLER_EVENTS, not INTR_STATE.
+    dut_write("FIFO_CTRL", 32'h2);            // FMTRST
+    dut_write("CONTROLLER_EVENTS", 32'h1);     // W1C NACK
+    recovery = '{nakok:1, rcont:0, readb:0, stop:1, start:0, fbyte:8'h00};
+    push_fmt_cmd(recovery);
+    wait_reg_bit("STATUS", 3, 2000, idle_found);
+    if (!idle_found)
+      `uvm_error("FMT_N1", "NAKOK/STOP did not release the controller from NACK_HOLD")
+
+    cfg.tgt_cfg.ack_addr = 1'b1;
+    env.sb.ctrl.peer_addr_ack = 1'b1;
+    legal = i2c_ctrl_write_vseq::type_id::create("legal_after_n1");
+    legal.tgt_addr = 7'h50;
+    legal.expect_ack = 1'b1;
+    legal.start(vsqr);
   endtask
 endclass
 
@@ -782,7 +803,8 @@ class i2c_nack_recovery_order_test extends i2c_base_test;
 
     // 2. recover in the documented order
     dut_write("FIFO_CTRL", 32'h2);            // FMTRST
-    dut_write("INTR_STATE", 32'h0000_7FFF);   // W1C everything
+    // Controller halt is sourced from CONTROLLER_EVENTS.NACK, not INTR_STATE.
+    dut_write("CONTROLLER_EVENTS", 32'h1);    // W1C NACK to release the halt
     e = '{nakok:1, rcont:0, readb:0, stop:1, start:0, fbyte:8'h00};
     dut_write("FDATA", {19'd0, fmt_to_bits(e)});   // {NAKOK, STOP}
     begin
@@ -1505,37 +1527,44 @@ class i2c_filter_test extends i2c_base_test;
   endfunction
 
   virtual task run_scenario();
-    uvm_reg_data_t v;
-    int unsigned filt_cycles[4] = '{2, 4, 8, 16};
-
     dut_write("CTRL", 32'h0);
+    dut_write("OVRD", 32'h0);
+    @(negedge apb_vif.pclk);
+    i2c_vif.scl_low_g = 1'b0;
+    i2c_vif.sda_low_g = 1'b0;
+
     for (int f = 0; f < 4; f++) begin
       dut_write("EXT_CTRL", uvm_reg_data_t'((f + 1) << 2)); // filter_sel is [4:2]
-      wait_clocks(4);
+      wait_clocks(8);
+      if (env.probe_vif.sda_flt !== 1'b1)
+        `uvm_error("FILTER", $sformatf("filter_sel=%0d: filtered SDA did not settle high before the pulse", f + 1))
 
-      // short pulse: SDA low for 1 cycle, well inside the filter window
-      dut_write("OVRD", 32'h3);
-      wait_clocks(1);
-      dut_write("OVRD", 32'h7);
-      wait_clocks(filt_cycles[f] * 4);
-      dut_read("VAL", v);
-      if (v[31:16] !== 16'hFFFF)
-        `uvm_error("FILTER", $sformatf("filter_sel=%0d: a 1-cycle SDA pulse got through (VAL=0x%08h)",
-                   f + 1, v))
-      else
-        `uvm_info("FILTER", $sformatf("filter_sel=%0d: 1-cycle pulse rejected", f + 1), UVM_MEDIUM)
+      // The dedicated fault participant creates a true one-PCLK pulse; APB
+      // OVRD writes are too slow to test the shortest filter settings. VAL is
+      // the synchronized raw sample, so inspect the actual filtered probe.
+      @(negedge apb_vif.pclk);
+      i2c_vif.sda_low_g = 1'b1;
+      @(negedge apb_vif.pclk);
+      i2c_vif.sda_low_g = 1'b0;
+      wait_clocks(12);
+      if (env.probe_vif.sda_flt !== 1'b1)
+        `uvm_error("FILTER", $sformatf("filter_sel=%0d: one-PCLK SDA glitch passed the filter", f + 1))
 
-      // long pulse: must be seen
-      dut_write("OVRD", 32'h3);
-      wait_clocks(filt_cycles[f] * 4);
-      dut_read("VAL", v);
-      if (v[31:16] === 16'hFFFF)
-        `uvm_error("FILTER", $sformatf("filter_sel=%0d: a %0d-cycle low pulse was not seen at all",
-                   f + 1, filt_cycles[f] * 4))
-      dut_write("OVRD", 32'h7);
-      wait_clocks(filt_cycles[f] * 4);
+      // A much longer pulse must pass every selected filter setting.
+      @(negedge apb_vif.pclk);
+      i2c_vif.sda_low_g = 1'b1;
+      wait_clocks(32);
+      if (env.probe_vif.sda_flt !== 1'b0)
+        `uvm_error("FILTER", $sformatf("filter_sel=%0d: 32-PCLK SDA low was rejected", f + 1))
+      @(negedge apb_vif.pclk);
+      i2c_vif.sda_low_g = 1'b0;
+      wait_clocks(32);
+      if (env.probe_vif.sda_flt !== 1'b1)
+        `uvm_error("FILTER", $sformatf("filter_sel=%0d: filtered SDA did not return high", f + 1))
     end
-    dut_write("OVRD", 32'h0);
+
+    @(negedge apb_vif.pclk);
+    i2c_vif.sda_low_g = 1'b0;
     dut_write("EXT_CTRL", 32'h0);
   endtask
 endclass

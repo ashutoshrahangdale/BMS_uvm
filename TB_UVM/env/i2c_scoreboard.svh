@@ -75,7 +75,11 @@ class i2c_scoreboard extends uvm_scoreboard;
   bit ctrl_enabletarget = 1'b0;
   bit ctrl_llpbk        = 1'b0;
   int unsigned ctrl_read_remaining = 0;
-  bit target_restart_pending = 1'b0;
+  bit             target_restart_pending = 1'b0;
+  // The bus monitor sees only the first byte of a 10-bit address as SYM_ADDR;
+  // the low address byte follows as SYM_DATA and is not an ACQ data entry.
+  bit             target_addr10_header_pending = 1'b0;
+  bit [7:0]       target_addr10_header = 8'h00;
   bit [3:0] last_ctrl_state = 4'd0, last_tgt_state = 4'd0;
 
   //----------------------------------------------------------- statistics
@@ -157,6 +161,8 @@ class i2c_scoreboard extends uvm_scoreboard;
     ctrl_llpbk = 1'b0;
     ctrl_read_remaining = 0;
     target_restart_pending = 1'b0;
+    target_addr10_header_pending = 1'b0;
+    target_addr10_header = 8'h00;
     last_ctrl_state = 4'd0;
     last_tgt_state = 4'd0;
   endfunction
@@ -315,11 +321,11 @@ class i2c_scoreboard extends uvm_scoreboard;
           fe = bits_to_fmt(tr.data[12:0]);
           if (!fifo.push_fmt(fe)) begin
             bump_excl(`SB_EXCL_FMT_DROP);
-          end else if (ctrl_enablehost) begin
-            // A command only turns into bus traffic when the controller is
-            // enabled (CTRL.ENABLEHOST).  A test that fills the FMT FIFO with
-            // the host disabled gets no prediction -- and therefore no false
-            // "predicted symbol never appeared" failure at the end.
+          end else if (ctrl_enablehost && mode != MODE_TGT_ONLY) begin
+            // The controller reference model is used in single-controller
+            // topologies. In TGT_ONLY, a directed arbitration test can enable
+            // the DUT host while an external host also drives the same bus;
+            // no unique owner exists for this FMT prediction.
             ctrl.consume_fmt(fe);
           end
         end
@@ -467,7 +473,7 @@ class i2c_scoreboard extends uvm_scoreboard;
     fmt_entry_s cmd;
     acq_entry_s acq;
     bit        dut_is_target, dut_is_controller;
-    bit        controller_transmits, target_ack;
+    bit        controller_transmits, target_ack, addr10_header;
     bit [7:0]  expected_tx, fifo_tx;
 
     n_bus++;
@@ -484,7 +490,7 @@ class i2c_scoreboard extends uvm_scoreboard;
     end
 
     //-------------------------------------------------- controller side match
-    if (dut_is_controller && ctrl.pred.size() > 0) begin
+    if (dut_is_controller && mode != MODE_TGT_ONLY && ctrl.pred.size() > 0) begin
       p = ctrl.peek();
       if (it.sym != p.sym ||
           ((p.sym == SYM_ADDR) &&
@@ -501,7 +507,8 @@ class i2c_scoreboard extends uvm_scoreboard;
         n_bus_match++;
         ctrl.drop_head();
       end
-    end else if (dut_is_controller && ctrl.pred.size() == 0 && !ctrl.illegal) begin
+    end else if (dut_is_controller && mode != MODE_TGT_ONLY &&
+                 ctrl.pred.size() == 0 && !ctrl.illegal) begin
       if (it.sym == SYM_DATA || it.sym == SYM_ADDR) begin
         n_bus_unpredicted++;
         fail("BUS", $sformatf("unpredicted symbol %s (no FMT command pending)",
@@ -510,10 +517,11 @@ class i2c_scoreboard extends uvm_scoreboard;
     end
 
     //--------------------------------------------- account for consumed FMT entries
-    if (dut_is_controller && (it.sym == SYM_START || it.sym == SYM_RSTART) &&
+    if (dut_is_controller && mode != MODE_TGT_ONLY &&
+        (it.sym == SYM_START || it.sym == SYM_RSTART) &&
         fifo.fmt_q.size() != 0 && fifo.fmt_q[0].start) begin
       void'(fifo.pop_fmt(cmd));
-    end else if (dut_is_controller && it.sym == SYM_DATA) begin
+    end else if (dut_is_controller && mode != MODE_TGT_ONLY && it.sym == SYM_DATA) begin
       if (it.rw == BUS_READ) begin
         // READB is one FMT command for many returned data bytes.
         if (ctrl_read_remaining == 0 && fifo.fmt_q.size() != 0 && fifo.fmt_q[0].readb) begin
@@ -529,22 +537,69 @@ class i2c_scoreboard extends uvm_scoreboard;
     //----------------------------------------------------- target side match
     if (dut_is_target) begin
       case (it.sym)
-        SYM_START: target_restart_pending = 1'b0;
-        SYM_RSTART: target_restart_pending = 1'b1;
+        SYM_START: begin
+          target_restart_pending = 1'b0;
+          target_addr10_header_pending = 1'b0;
+        end
+        SYM_RSTART: begin
+          target_restart_pending = 1'b1;
+          target_addr10_header_pending = 1'b0;
+        end
         SYM_ADDR: begin
-          target_ack = tgt.on_address({3'd0, it.data[7:1]}, it.data[0], it.addr10);
+          addr10_header = tgt.addr10_en &&
+                          (it.data[7:3] == 5'b11110) &&
+                          (it.data[2:1] == tgt.addr10[9:8]);
+          if (addr10_header && !it.data[0]) begin
+            // The first 10-bit address byte is ACKed before the low byte can
+            // determine a full match. RTL emits the ACQ START only after that
+            // low byte matches, so defer the model entry until then.
+            target_ack = 1'b1;
+            target_addr10_header_pending = 1'b1;
+            target_addr10_header = it.data;
+            tgt.selected = 1'b0;
+            tgt.dir = BUS_WRITE;
+            tgt.byte_cnt = 0;
+          end else if (addr10_header && it.data[0] && tgt.selected) begin
+            // 10-bit read header after the required repeated START.
+            target_ack = 1'b1;
+            tgt.dir = BUS_READ;
+            acq.signal = target_restart_pending ? ACQ_RESTART : ACQ_START;
+            acq.abyte = it.data;
+            void'(fifo.push_acq(acq));
+          end else begin
+            target_ack = tgt.on_address({3'd0, it.data[7:1]}, it.data[0], it.addr10);
+            if (target_ack && tgt.selected) begin
+              acq.signal = target_restart_pending ? ACQ_RESTART : ACQ_START;
+              acq.abyte  = it.data;
+              void'(fifo.push_acq(acq));
+            end
+          end
           if (it.ack !== target_ack)
             fail("BUS", $sformatf("address 0x%02h: DUT ACK=%0b, target model says %0b (%s)",
                                   it.data[7:1], it.ack, target_ack, tgt.convert2string()));
-          if (target_ack && tgt.selected) begin
-            acq.signal = target_restart_pending ? ACQ_RESTART : ACQ_START;
-            acq.abyte  = it.data;
-            void'(fifo.push_acq(acq));
-          end
-          target_restart_pending = 1'b0;
+          if (!target_addr10_header || it.data[0])
+            target_restart_pending = 1'b0;
         end
         SYM_DATA: begin
-          if (tgt.selected && tgt.dir == BUS_WRITE) begin
+          if (target_addr10_header_pending) begin
+            // This byte is the low byte of the 10-bit address, not user data.
+            target_ack = (it.data == tgt.addr10[7:0]);
+            if (it.ack !== target_ack)
+              fail("BUS", $sformatf("10-bit address low byte 0x%02h: DUT ACK=%0b, model says %0b",
+                                    it.data, it.ack, target_ack));
+            if (target_ack) begin
+              tgt.selected = 1'b1;
+              tgt.dir = BUS_WRITE;
+              tgt.byte_cnt = 0;
+              acq.signal = target_restart_pending ? ACQ_RESTART : ACQ_START;
+              acq.abyte = target_addr10_header;
+              void'(fifo.push_acq(acq));
+            end else begin
+              tgt.selected = 1'b0;
+            end
+            target_addr10_header_pending = 1'b0;
+            target_restart_pending = 1'b0;
+          end else if (tgt.selected && tgt.dir == BUS_WRITE) begin
             target_ack = tgt.on_data(it.data);
             if (it.ack !== target_ack)
               fail("BUS", $sformatf("data 0x%02h: DUT ACK=%0b, target model says %0b",
@@ -562,6 +617,7 @@ class i2c_scoreboard extends uvm_scoreboard;
           end
           tgt.end_transfer();
           target_restart_pending = 1'b0;
+          target_addr10_header_pending = 1'b0;
         end
         default: ;
       endcase
@@ -603,10 +659,14 @@ class i2c_scoreboard extends uvm_scoreboard;
     // levels: accept anything inside the window [level(t-latency), level(t)]
     // The controller fetches FMT before START timing and the target fetches TX
     // before clocking a byte, so compare those queues only when their engines
-    // are idle. RX transitions are checked at the decoded byte boundary. ACQ
-    // is checked through TARGET_FIFO_STATUS and explicit ACQDATA reads; a probe
+    // are idle. In TGT_ONLY, a test can temporarily enable the DUT host for a
+    // multi-controller conflict; the external bus stream cannot be assigned
+    // uniquely to either host's FMT queue. RX transitions are checked at the
+    // decoded byte boundary. ACQ is checked through TARGET_FIFO_STATUS and
+    // explicit ACQDATA reads; a probe
     // comparison races both the target enqueue and the delayed APB read pop.
-    if (pi.ctrl_state == 4'd0 && !lvl_ok(pi.fmt_lvl, FIFO_FMT, hi, lo))
+    if (mode != MODE_TGT_ONLY && pi.ctrl_state == 4'd0 &&
+        !lvl_ok(pi.fmt_lvl, FIFO_FMT, hi, lo))
       fail("PROBE", $sformatf("FMT level %0d outside model window [%0d..%0d]",
                               pi.fmt_lvl, lo, hi));
     if (!lvl_ok(pi.rx_lvl, FIFO_RX, hi, lo))

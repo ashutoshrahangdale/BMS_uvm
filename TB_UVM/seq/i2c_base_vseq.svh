@@ -201,7 +201,8 @@ class i2c_base_vseq extends uvm_sequence;
   endtask
 
   task automatic flush_all_fifos();
-    ral_wr("FIFO_CTRL", 32'h0000_000F);
+    // RXRST[0], FMTRST[1], ACQRST[7], TXRST[8].
+    ral_wr("FIFO_CTRL", 32'h0000_0183);
   endtask
 
   //-------------------------------------------------- controller command helpers
