@@ -106,7 +106,7 @@ statement, toggle) to RTL and TB.
 ### `run.bat <test> <seed> [BATCH|GUI] [pclk_mhz] [COVER]`
 
 ```bat
-vsim -c -work work -voptargs=+acc -l logs\<test>__seed<n>.log ^
+vsim -c -work work -access +rwc -l logs\<test>__seed<n>.log ^
      +UVM_TESTNAME=<test> -sv_seed <n> +UVM_VERBOSITY=UVM_LOW [+PCLK_MHZ=<m>] ^
      -do "run -all; quit -f" work.i2c_tb_top
 ```
@@ -116,8 +116,9 @@ vsim -c -work work -voptargs=+acc -l logs\<test>__seed<n>.log ^
   exit code: a `uvm_error` does not make `vsim` return nonzero, so an exit-code
   based regression reports a green run for a test that failed every check.
   `run.bat` checks both and believes the worse one.
-* `-voptargs=+acc` keeps the hierarchy visible for `add wave` and for the
-  hierarchical probes the scoreboard uses.
+* `-access +rwc` grants read/write/connectivity access for backdoor RAL operations,
+  waveforms, and the hierarchical probes the scoreboard uses, without disabling
+  optimization globally.
 * `+PCLK_MHZ=<n>` is read by the top, which derives `clk_period_ns` and
   publishes it to the environment; the clock's first edge waits for the plusarg
   so a 25 MHz run cannot silently start at 100 MHz.

@@ -41,13 +41,13 @@ if {$UVM_SRC eq "" || ![file exists $UVM_SRC/uvm_pkg.sv]} {
 # RTL: Verilog-2001, no -sv.  TB: -sv -mfcu (the interfaces live in $unit).
 vlog -mfcu -work work -f rtl.f -l logs/vlog_rtl.log
 if {$UVM_SRC eq ""} {
-    vlog -sv -mfcu -work work -L mtiUvm -f tb.f -l logs/vlog_tb.log
+    vlog -sv -mfcu -cuname i2c_uvm_tb -work work -L mtiUvm -f tb.f -l logs/vlog_tb.log
 } else {
-    vlog -sv -mfcu -work work +incdir+$UVM_SRC -f tb.f -l logs/vlog_tb.log
+    vlog -sv -mfcu -cuname i2c_uvm_tb -work work +incdir+$UVM_SRC -f tb.f -l logs/vlog_tb.log
 }
 
 if {$GUI} {
-    vsim -gui -work work \
+    vsim -gui -work work -access +rwc \
          -wlf waves/${TEST}.wlf \
          +UVM_TESTNAME=$TEST +UVM_VERBOSITY=$VERBOSITY +WAVE \
          -sv_seed $SEED \

@@ -27,7 +27,7 @@ interface i2c_if (input logic clk);
   wire sda;
 
   // per-participant "pull low" requests (1 = drive 0, 0 = release)
-  logic scl_low_dut, sda_low_dut;   // participant 0 : DUT
+  wire  scl_low_dut, sda_low_dut;   // participant 0 : DUT (continuous top-level drive)
   logic scl_low_c,   sda_low_c;     // participant 1 : external controller
   logic scl_low_t,   sda_low_t;     // participant 2 : external target
   logic scl_low_g,   sda_low_g;     // participant 3 : fault injector
@@ -56,7 +56,6 @@ interface i2c_if (input logic clk);
 
   //------------------------------------------------------------ idle defaults
   initial begin
-    scl_low_dut = 1'b0;  sda_low_dut = 1'b0;
     scl_low_c   = 1'b0;  sda_low_c   = 1'b0;
     scl_low_t   = 1'b0;  sda_low_t   = 1'b0;
     scl_low_g   = 1'b0;  sda_low_g   = 1'b0;

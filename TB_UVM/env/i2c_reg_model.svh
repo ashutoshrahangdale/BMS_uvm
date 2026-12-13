@@ -210,22 +210,22 @@ class i2c_reg_block extends uvm_reg_block;
     //================================================================ INTR_STATE
     intr_state = mk_reg("INTR_STATE", R_INTR_STATE);
     //  status sources (live, not clearable)
-    intr_state.add_field_ext("fmt_threshold",   1, 0,  "RO",  1, 1'b0);
-    intr_state.add_field_ext("rx_threshold",    1, 1,  "RO",  1, 1'b0);
-    intr_state.add_field_ext("acq_threshold",   1, 2,  "RO",  1, 1'b0);
+    void'(intr_state.add_field_ext("fmt_threshold",   1, 0,  "RO",  1, 1'b0));
+    void'(intr_state.add_field_ext("rx_threshold",    1, 1,  "RO",  1, 1'b0));
+    void'(intr_state.add_field_ext("acq_threshold",   1, 2,  "RO",  1, 1'b0));
     //  event sources (latched, write 1 to clear)
-    intr_state.add_field_ext("rx_overflow",     1, 3,  "W1C", 1, 1'b0);
-    intr_state.add_field_ext("controller_halt", 1, 4,  "RO",  1, 1'b0);
-    intr_state.add_field_ext("scl_interference",1, 5,  "W1C", 1, 1'b0);
-    intr_state.add_field_ext("sda_interference",1, 6,  "W1C", 1, 1'b0);
-    intr_state.add_field_ext("stretch_timeout", 1, 7,  "W1C", 1, 1'b0);
-    intr_state.add_field_ext("sda_unstable",    1, 8,  "W1C", 1, 1'b0);
-    intr_state.add_field_ext("cmd_complete",    1, 9,  "W1C", 1, 1'b0);
-    intr_state.add_field_ext("tx_stretch",      1, 10, "RO",  1, 1'b0);
-    intr_state.add_field_ext("tx_threshold",    1, 11, "RO",  1, 1'b0);
-    intr_state.add_field_ext("acq_stretch",     1, 12, "RO",  1, 1'b0);
-    intr_state.add_field_ext("unexp_stop",      1, 13, "W1C", 1, 1'b0);
-    intr_state.add_field_ext("host_timeout",    1, 14, "W1C", 1, 1'b0);
+    void'(intr_state.add_field_ext("rx_overflow",     1, 3,  "W1C", 1, 1'b0));
+    void'(intr_state.add_field_ext("controller_halt", 1, 4,  "RO",  1, 1'b0));
+    void'(intr_state.add_field_ext("scl_interference",1, 5,  "W1C", 1, 1'b0));
+    void'(intr_state.add_field_ext("sda_interference",1, 6,  "W1C", 1, 1'b0));
+    void'(intr_state.add_field_ext("stretch_timeout", 1, 7,  "W1C", 1, 1'b0));
+    void'(intr_state.add_field_ext("sda_unstable",    1, 8,  "W1C", 1, 1'b0));
+    void'(intr_state.add_field_ext("cmd_complete",    1, 9,  "W1C", 1, 1'b0));
+    void'(intr_state.add_field_ext("tx_stretch",      1, 10, "RO",  1, 1'b0));
+    void'(intr_state.add_field_ext("tx_threshold",    1, 11, "RO",  1, 1'b0));
+    void'(intr_state.add_field_ext("acq_stretch",     1, 12, "RO",  1, 1'b0));
+    void'(intr_state.add_field_ext("unexp_stop",      1, 13, "W1C", 1, 1'b0));
+    void'(intr_state.add_field_ext("host_timeout",    1, 14, "W1C", 1, 1'b0));
 
     //=============================================================== INTR_ENABLE
     intr_enable = mk_reg("INTR_ENABLE", R_INTR_ENABLE);
@@ -238,7 +238,7 @@ class i2c_reg_block extends uvm_reg_block;
 
     //================================================================ ALERT_TEST
     alert_test = mk_reg("ALERT_TEST", R_ALERT_TEST);
-    alert_test.add_field_ext("trigger", 1, 0, "WO", 1, 1'b0);
+    void'(alert_test.add_field_ext("trigger", 1, 0, "WO", 1, 1'b0));
 
     //====================================================================== CTRL
     ctrl = mk_reg("CTRL", R_CTRL);
@@ -298,39 +298,39 @@ class i2c_reg_block extends uvm_reg_block;
 
     //========================================================== HOST_FIFO_CONFIG
     host_fifo_config = mk_reg("HOST_FIFO_CONFIG", R_HOST_FIFO_CONFIG);
-    host_fifo_config.add_field_ext("rx_thresh",  12, 0,  "RW", 0, 12'h0,
-                                   "u_reg.host_fifo_rx_thresh_o", 1);
-    host_fifo_config.add_field_ext("fmt_thresh", 12, 16, "RW", 0, 12'h0,
-                                   "u_reg.host_fifo_fmt_thresh_o", 1);
+    void'(host_fifo_config.add_field_ext("rx_thresh",  12, 0,  "RW", 0, 12'h0,
+                                   "u_reg.host_fifo_rx_thresh_o", 1));
+    void'(host_fifo_config.add_field_ext("fmt_thresh", 12, 16, "RW", 0, 12'h0,
+                                   "u_reg.host_fifo_fmt_thresh_o", 1));
 
     //======================================================== TARGET_FIFO_CONFIG
     target_fifo_config = mk_reg("TARGET_FIFO_CONFIG", R_TARGET_FIFO_CONFIG);
-    target_fifo_config.add_field_ext("tx_thresh",  12, 0,  "RW", 0, 12'h0,
-                                     "u_reg.target_fifo_tx_thresh_o", 1);
-    target_fifo_config.add_field_ext("acq_thresh", 12, 16, "RW", 0, 12'h0,
-                                     "u_reg.target_fifo_acq_thresh_o", 1);
+    void'(target_fifo_config.add_field_ext("tx_thresh",  12, 0,  "RW", 0, 12'h0,
+                                     "u_reg.target_fifo_tx_thresh_o", 1));
+    void'(target_fifo_config.add_field_ext("acq_thresh", 12, 16, "RW", 0, 12'h0,
+                                     "u_reg.target_fifo_acq_thresh_o", 1));
 
     //======================================================== HOST_FIFO_STATUS
     host_fifo_status = mk_reg("HOST_FIFO_STATUS", R_HOST_FIFO_STATUS);
-    host_fifo_status.add_field_ext("fmt_lvl", 12, 0,  "RO", 1, 12'h0);
-    host_fifo_status.add_field_ext("rx_lvl",  12, 16, "RO", 1, 12'h0);
+    void'(host_fifo_status.add_field_ext("fmt_lvl", 12, 0,  "RO", 1, 12'h0));
+    void'(host_fifo_status.add_field_ext("rx_lvl",  12, 16, "RO", 1, 12'h0));
 
     //====================================================== TARGET_FIFO_STATUS
     target_fifo_status = mk_reg("TARGET_FIFO_STATUS", R_TARGET_FIFO_STATUS);
-    target_fifo_status.add_field_ext("tx_lvl",  12, 0,  "RO", 1, 12'h0);
-    target_fifo_status.add_field_ext("acq_lvl", 12, 16, "RO", 1, 12'h0);
+    void'(target_fifo_status.add_field_ext("tx_lvl",  12, 0,  "RO", 1, 12'h0));
+    void'(target_fifo_status.add_field_ext("acq_lvl", 12, 16, "RO", 1, 12'h0));
 
     //====================================================================== OVRD
     ovrd = mk_reg("OVRD", R_OVRD);
-    ovrd.add_field_ext("txovrden", 1, 0, "RW", 0, 1'b0, "u_reg.ovrd_txovrden_o", 1);
-    ovrd.add_field_ext("sclval",   1, 1, "RW", 0, 1'b0, "u_reg.ovrd_sclval_o",   1);
-    ovrd.add_field_ext("sdaval",   1, 2, "RW", 0, 1'b0, "u_reg.ovrd_sdaval_o",   1);
+    void'(ovrd.add_field_ext("txovrden", 1, 0, "RW", 0, 1'b0, "u_reg.ovrd_txovrden_o", 1));
+    void'(ovrd.add_field_ext("sclval",   1, 1, "RW", 0, 1'b0, "u_reg.ovrd_sclval_o",   1));
+    void'(ovrd.add_field_ext("sdaval",   1, 2, "RW", 0, 1'b0, "u_reg.ovrd_sdaval_o",   1));
 
     //======================================================================= VAL
     //  16-deep oversampled pin history, resets to all ones
     r_val = mk_reg("VAL", R_VAL);
-    r_val.add_field_ext("scl_rx", 16, 0,  "RO", 1, 16'hFFFF);
-    r_val.add_field_ext("sda_rx", 16, 16, "RO", 1, 16'hFFFF);
+    void'(r_val.add_field_ext("scl_rx", 16, 0,  "RO", 1, 16'hFFFF));
+    void'(r_val.add_field_ext("sda_rx", 16, 16, "RO", 1, 16'hFFFF));
 
     //=================================================================== TIMING0
     timing0 = mk_reg("TIMING0", R_TIMING0);
@@ -390,7 +390,7 @@ class i2c_reg_block extends uvm_reg_block;
     //==================================================================== ACQDATA
     acqdata = mk_reg("ACQDATA", R_ACQDATA);
     f_acqdata_byte = acqdata.add_field_ext("abyte",  8, 0, "RO", 1, 8'h00);
-    acqdata.add_field_ext("signal", 3, 8, "RO", 1, 3'h0);
+    void'(acqdata.add_field_ext("signal", 3, 8, "RO", 1, 3'h0));
 
     //==================================================================== TXDATA
     txdata = mk_reg("TXDATA", R_TXDATA);
@@ -398,15 +398,15 @@ class i2c_reg_block extends uvm_reg_block;
 
     //=========================================================== HOST_TIMEOUT_CTRL
     host_timeout_ctrl = mk_reg("HOST_TIMEOUT_CTRL", R_HOST_TIMEOUT_CTRL);
-    host_timeout_ctrl.add_field_ext("val", 20, 0, "RW", 0, 20'h0,
-                                    "u_reg.host_timeout_ctrl_o", 1);
+    void'(host_timeout_ctrl.add_field_ext("val", 20, 0, "RW", 0, 20'h0,
+                                    "u_reg.host_timeout_ctrl_o", 1));
 
     //========================================================= TARGET_TIMEOUT_CTRL
     target_timeout_ctrl = mk_reg("TARGET_TIMEOUT_CTRL", R_TARGET_TIMEOUT_CTRL);
-    target_timeout_ctrl.add_field_ext("val", 31, 0,  "RW", 0, 31'h0,
-                                      "u_reg.target_timeout_val_o", 1);
-    target_timeout_ctrl.add_field_ext("en",  1,  31, "RW", 0, 1'b0,
-                                      "u_reg.target_timeout_en_o", 1);
+    void'(target_timeout_ctrl.add_field_ext("val", 31, 0,  "RW", 0, 31'h0,
+                                      "u_reg.target_timeout_val_o", 1));
+    void'(target_timeout_ctrl.add_field_ext("en",  1,  31, "RW", 0, 1'b0,
+                                      "u_reg.target_timeout_en_o", 1));
 
     //=========================================================== TARGET_NACK_COUNT
     target_nack_count = mk_reg("TARGET_NACK_COUNT", R_TARGET_NACK_COUNT);
@@ -416,9 +416,9 @@ class i2c_reg_block extends uvm_reg_block;
     //============================================================= TARGET_ACK_CTRL
     target_ack_ctrl = mk_reg("TARGET_ACK_CTRL", R_TARGET_ACK_CTRL);
     //  readback is the live counter in the target, not a CSR -> volatile RW
-    target_ack_ctrl.add_field_ext("nbytes", 9, 0, "RW", 1, 9'h0,
-                                  "u_reg.ack_ctrl_nbytes_o");
-    target_ack_ctrl.add_field_ext("nack", 1, 31, "WO", 1, 1'b0);
+    void'(target_ack_ctrl.add_field_ext("nbytes", 9, 0, "RW", 1, 9'h0,
+                                  "u_reg.ack_ctrl_nbytes_o"));
+    void'(target_ack_ctrl.add_field_ext("nack", 1, 31, "WO", 1, 1'b0));
 
     //========================================================= ACQ_FIFO_NEXT_DATA
     acq_fifo_next_data = mk_reg("ACQ_FIFO_NEXT_DATA", R_ACQ_FIFO_NEXT_DATA);
@@ -427,10 +427,10 @@ class i2c_reg_block extends uvm_reg_block;
     //===================================================== HOST_NACK_HANDLER_TIMEOUT
     host_nack_handler_timeout = mk_reg("HOST_NACK_HANDLER_TIMEOUT",
                                        R_HOST_NACK_HANDLER_TMO);
-    host_nack_handler_timeout.add_field_ext("val", 31, 0,  "RW", 0, 31'h0,
-                                            "u_reg.host_nack_timeout_val_o", 1);
-    host_nack_handler_timeout.add_field_ext("en",  1,  31, "RW", 0, 1'b0,
-                                            "u_reg.host_nack_timeout_en_o", 1);
+    void'(host_nack_handler_timeout.add_field_ext("val", 31, 0,  "RW", 0, 31'h0,
+                                            "u_reg.host_nack_timeout_val_o", 1));
+    void'(host_nack_handler_timeout.add_field_ext("en",  1,  31, "RW", 0, 1'b0,
+                                            "u_reg.host_nack_timeout_en_o", 1));
 
     //========================================================== CONTROLLER_EVENTS
     controller_events = mk_reg("CONTROLLER_EVENTS", R_CONTROLLER_EVENTS);
@@ -472,9 +472,9 @@ class i2c_reg_block extends uvm_reg_block;
     //============================================================== BUS_RECOVERY
     bus_recovery = mk_reg("BUS_RECOVERY", R_BUS_RECOVERY);
     f_bus_recovery_trigger = bus_recovery.add_field_ext("trigger", 1, 0, "WO", 1, 1'b0);
-    bus_recovery.add_field_ext("busy",          1, 1, "RO", 1, 1'b0);
-    bus_recovery.add_field_ext("sda_stuck_low", 1, 2, "RO", 1, 1'b0);
-    bus_recovery.add_field_ext("scl_stuck_low", 1, 3, "RO", 1, 1'b0);
+    void'(bus_recovery.add_field_ext("busy",          1, 1, "RO", 1, 1'b0));
+    void'(bus_recovery.add_field_ext("sda_stuck_low", 1, 2, "RO", 1, 1'b0));
+    void'(bus_recovery.add_field_ext("scl_stuck_low", 1, 3, "RO", 1, 1'b0));
 
     //=============================================================== IP_VERSION
     ip_version = mk_reg("IP_VERSION", R_IP_VERSION);

@@ -207,7 +207,7 @@ failure that says nothing about the RTL. `TARGET_NACK_COUNT` is peek-only for
 the same reason (it is read-to-clear, so even the peek is compared against the
 frontdoor read taken right after it).
 
-Backdoor access needs the hierarchy to be visible: `-voptargs=+acc` (Questa) or
+Backdoor access needs the hierarchy to be visible: `-access +rwc` (Questa) or
 `-debug_access+all` (VCS), and DPI (`UVM_NO_DPI` must not be defined). Both are
 in `scripts/run_*.sh`.
 
