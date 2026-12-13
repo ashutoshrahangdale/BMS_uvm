@@ -25,7 +25,7 @@ pass=0; fail=0
 for t in "${TESTS[@]}"; do
   for ((s=1; s<=NSEEDS; s++)); do
     log="logs/${t}__seed${s}.log"
-    if vsim -c -work work -l "$log" \
+    if vsim -c -work work -L mtiUvm -voptargs=+acc -suppress 10587 -l "$log" \
          +UVM_TESTNAME="$t" +UVM_VERBOSITY=UVM_LOW -sv_seed "$s" \
          work.i2c_tb_top -do "onerror {quit -f -code 1}; run -all; quit -f" \
          >/dev/null 2>&1 \

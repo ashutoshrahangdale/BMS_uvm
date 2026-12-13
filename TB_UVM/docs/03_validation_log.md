@@ -273,6 +273,18 @@ The static checker was extended to catch these interface syntax patterns. It
 now reports 232 checks passing. **These fixes still need a clean Questa compile**;
 re-run the Windows smoke-test command and share any new `vlog_tb.log` errors.
 
+## V15 — UVM DPI runtime failure (2026-12-13)
+
+The project owner reports a clean QuestaSim 2024.1 compile, followed by eight
+`vsim-3770` unresolved UVM DPI function warnings and a fatal null foreign
+function pointer in `uvm_cmdline_processor`. The flow had compiled only the
+SystemVerilog UVM package from source and had not linked its C DPI implementation.
+The Questa entry points now use the installation's precompiled `mtiUvm` library
+for the package and DPI functions; the matching source tree remains the include
+path for `uvm_macros.svh`. This is a targeted fix, not a verified simulation
+pass: Questa is unavailable in the authoring environment, so rerun the clean
+Windows smoke test and inspect its log.
+
 ## Reproduction
 
 ```

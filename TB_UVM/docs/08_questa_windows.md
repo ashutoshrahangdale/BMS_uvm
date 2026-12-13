@@ -73,23 +73,23 @@ Called by every other script; it sets `TB_ROOT`, `QUESTA_HOME` (if it had to
 guess), `UVM_SRC`/`UVM_PKG` and `UVM_LIB_OPT`, and it never changes your
 working directory. Search order: `vlog` already on `PATH` → `%QUESTA_HOME%` →
 `C:\questasim64_*` → `C:\questa_*` → `C:\questasim_*` → `%ProgramFiles%\questa*`.
-UVM is looked for at `<install>\verilog_src\uvm-1.2\src` (derived from the
-directory `vlog.exe` was found in), with the precompiled `mtiUvm` library as a
-documented fallback if the sources are absent.
+UVM macros are looked for at `<install>\verilog_src\uvm-1.2\src` (derived from
+the directory `vlog.exe` was found in). The package itself is loaded from
+Questa's precompiled `mtiUvm` library, which supplies the UVM DPI functions.
 
-### `compile.bat` — three `vlog` calls
+### `compile.bat` — RTL and testbench compile steps
 
 ```bat
 vlib work
-vlog -sv -mfcu -work work +incdir+"%UVM_PKG%" "%UVM_PKG%\uvm_pkg.sv"  -l logs\vlog_uvm.log
-vlog       -mfcu -work work               -f questa\win\rtl.f         -l logs\vlog_rtl.log
-vlog -sv -mfcu -work work +incdir+if ...  -f questa\win\tb.f          -l logs\vlog_tb.log
+vlog       -mfcu -work work -f questa\win\rtl.f -l logs\vlog_rtl.log
+vlog -sv -mfcu -cuname i2c_uvm_tb -work work -L mtiUvm +incdir+if ... -f questa\win\tb.f -l logs\vlog_tb.log
 ```
 
 Four decisions that matter:
 
-* **UVM is compiled from source into `work\`.** No `-L mtiUvm`, no version
-  mismatch with a precompiled library, and the tests are written against 1.2.
+* **UVM uses Questa's precompiled `mtiUvm` library.** The package provides the
+  DPI functions UVM needs at runtime; the matching source directory is used only
+  for `uvm_macros.svh`.
 * **`-mfcu` is not optional.** The five interfaces are declared in `$unit` and
   are used by the package *and* by the top module. With one compilation unit
   per file, `virtual apb_if` inside the package cannot see `apb_if`, and the
@@ -205,10 +205,10 @@ the table in `docs\07_closure.md` §2.
 | `** Error: (vlog-13069) ... near "virtual"` in a `*.svh` | compiled without `-sv` | use `compile.bat`; it passes `-sv` for the TB and not for the RTL |
 | `** Error: (vlog-2163) ... Interface "apb_if" not found` / `identifier 'apb_if' not declared` in `i2c_uvm_pkg.sv` | files compiled as separate compilation units | add `-mfcu` (already in `compile.bat`) |
 | `** Error: (vlog-2583) Failed to find 'uvm_macros.svh'` | UVM include dir missing | `set UVM_SRC=<install>\verilog_src\uvm-1.2\src` before `compile.bat` |
-| `** Error: (vlog-13069) ... near "uvm_pkg"` while compiling UVM | install ships UVM 1.1d, not 1.2 | use a 10.7c+ install, or point `UVM_PKG` at a 1.2 source tree |
+| `** Error: (vlog-13069) ... near "uvm_pkg"` while compiling TB | Questa's `mtiUvm` library is not mapped or is older than UVM 1.2 | use a Questa 10.7c+ installation with its UVM 1.2 `mtiUvm` library |
 | `** Error: (vsim-3170) Could not find 'work.i2c_tb_top'` | compilation failed earlier | read `logs\vlog_tb.log`; the run cannot work until it is clean |
 | `** Warning: (vsim-3015) ... port size does not match` on a TB bind | a port width in an SVA bind disagrees with the RTL | the checker's §[2c] normally prevents this; send me the line |
-| `** Error: (vsim-19) Failed to access library 'mtiUvm'` | `-L mtiUvm` used although UVM came from source | unset `UVM_LIB_OPT`; `compile.bat` only sets it when it must |
+| `** Error: (vsim-19) Failed to access library 'mtiUvm'` | Questa's precompiled UVM library is missing from the library map | use a full QuestaSim installation (not just standalone executables) and rerun `setup_env.bat` |
 | `# ** Fatal: (vsim-3421) Value -1 is out of range` in a randomize call | a constraint made a field unsolvable | note the test and seed, send me the log — this is a real TB bug |
 | `Fatal: (SIGSEGV)` inside `uvm_reg` | usually a backdoor path that does not exist in a rebuilt RTL | the RAL root is `i2c_tb_top.dut`; re-check `docs\05_ral.md` §9 if the RTL changed |
 | simulation runs forever | the watchdog is 20 ms of simulated time (`+TIMEOUT_NS`) and should fire with `TB_WATCHDOG` | if it never fires, the clock stopped: check `+PCLK_MHZ` is not `0` |
