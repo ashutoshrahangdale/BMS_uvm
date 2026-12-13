@@ -680,6 +680,25 @@ if re.search(r"ral\.default_map\.set_sequencer\(\s*apb_h\.sqr\s*,\s*adapter\s*\)
 else:
     bad("RAL default map is not bound to the APB sequencer and adapter")
 
+# Backdoor register tests bypass the APB monitor; their directed value must
+# update the independent scoreboard shadow before the frontdoor readback.
+reg_seq_txt = read("seq/i2c_reg_sequences.svh")
+if ("function void note_backdoor_write(string reg_name" in sb_txt and
+        "sb.note_backdoor_write(n, v);" in reg_seq_txt and
+        "s5.set_scoreboard(p_sequencer.sb)" in vseq_txt and
+        "env.sb, apb_vif" in read("test/i2c_base_test.svh")):
+    ok("backdoor readback updates the scoreboard's expected register value")
+else:
+    bad("backdoor readback can compare against a stale scoreboard shadow")
+
+# Registered bus_free response must be checked with sequential, not same-cycle,
+# semantics by the SVA.
+bus_sva_txt = read("sva/i2c_bus_sva.sv")
+if "|=> (u_core.bus_free === 1'b0)" in bus_sva_txt:
+    ok("bus-free SVA allows the registered one-cycle low-SCL response")
+else:
+    bad("bus-free SVA incorrectly checks a registered output in the same cycle")
+
 # (8) bus data items must retain the R/W bit from their address byte; the
 # scoreboard uses it to account independently for RX, TX, and target ACQ.
 if ("current_dir   = d[0] ? BUS_READ : BUS_WRITE;" in bus_mon_txt and

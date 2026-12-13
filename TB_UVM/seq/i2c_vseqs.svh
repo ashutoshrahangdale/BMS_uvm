@@ -616,7 +616,8 @@ class i2c_reg_vseq extends i2c_base_vseq;
 
     if (do_backdoor) begin
       s5 = i2c_ral_backdoor_seq::type_id::create("backdoor");
-      s5.set_ral(ral); s5.start(p_sequencer.apb_sqr);
+      s5.set_ral(ral); s5.set_scoreboard(p_sequencer.sb);
+      s5.start(p_sequencer.apb_sqr);
     end
     `uvm_info("VSEQ", "register walk complete", UVM_LOW)
   endtask

@@ -520,8 +520,14 @@ endclass
 class i2c_ral_backdoor_seq extends i2c_ral_base_seq;
   `uvm_object_utils(i2c_ral_backdoor_seq)
 
+  i2c_scoreboard sb;
+
   function new(string name = "i2c_ral_backdoor_seq");
     super.new(name);
+  endfunction
+
+  function void set_scoreboard(i2c_scoreboard scoreboard);
+    sb = scoreboard;
   endfunction
 
   task body();
@@ -532,6 +538,8 @@ class i2c_ral_backdoor_seq extends i2c_ral_base_seq;
     string        names[$];
 
     i2c_ral_policy::init();
+    if (sb == null)
+      `uvm_fatal("RAL_BD", "backdoor sequence needs the environment scoreboard")
     names = i2c_ral_policy::bd_poke_ok;
     foreach (names[i]) begin
       n = names[i];
@@ -564,6 +572,10 @@ class i2c_ral_backdoor_seq extends i2c_ral_base_seq;
           `uvm_error("RAL_BD", {"deposit failed: ", p})
         end
       end
+      // The HDL deposit intentionally bypasses the APB monitor. Keep the
+      // scoreboard's independent expected value aligned for the frontdoor
+      // read that follows; this does not suppress or weaken the comparison.
+      sb.note_backdoor_write(n, v);
       reg_rd(n, got, st);
       check_eq({n, " backdoor poke -> frontdoor read"}, got, v);
 
