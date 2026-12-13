@@ -374,6 +374,9 @@ class i2c_loopback_vseq extends i2c_base_vseq;
 
     program_timing();
     flush_all_fifos();
+    // Random APB/configuration traffic may have changed feature-enable bits.
+    // Start this self-checking transaction from a defined controller mode.
+    ral_wr("CTRL", 32'h0000_0000);
     program_target_id(my_addr, 7'h7F);
     ral_wr("INTR_STATE", 32'h0000_7FFF);
     set_loopback(1);

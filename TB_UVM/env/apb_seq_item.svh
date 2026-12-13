@@ -67,12 +67,10 @@ class apb_seq_item extends uvm_sequence_item;
   }
 
   constraint c_map {
-    if (!allow_unmapped) addr[7:0] inside {8'h00,8'h04,8'h08,8'h0C,8'h10,8'h14,
-                                           8'h18,8'h1C,8'h20,8'h24,8'h28,8'h2C,
-                                           8'h30,8'h34,8'h38,8'h3C,8'h40,8'h44,
-                                           8'h48,8'h4C,8'h50,8'h54,8'h58,8'h5C,
-                                           8'h60,8'h64,8'h68,8'h6C,8'h70,8'h74,
-                                           8'h78,8'h7C,8'h80,8'h84,8'h88,8'h8C};
+    // The RTL decodes PADDR[7:2], so a misaligned address aliases one of the
+    // same 36 mapped word offsets. Keep the low address bits free only when
+    // the sequence explicitly opts into misalignment testing.
+    if (!allow_unmapped) addr[7:2] inside {[0:35]};
   }
 
   // APB4: PSTRB is only meaningful for writes.

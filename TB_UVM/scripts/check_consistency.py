@@ -723,6 +723,34 @@ if all(token in apb_seq_txt for token in (
 else:
     bad("APB illegal-address sequences constrain non-rand allow flags inline")
 
+# Misaligned accesses alias mapped words because the RTL ignores PADDR[1:0].
+apb_item_txt = read("env/apb_seq_item.svh")
+if ("if (!allow_unmapped) addr[7:2] inside {[0:35]};" in apb_item_txt and
+        "addr[1:0] == 2'b00" in apb_item_txt):
+    ok("APB map constraint admits aligned words and opted-in misaligned aliases")
+else:
+    bad("APB map constraint blocks mapped misaligned aliases")
+
+# Recovery FSM includes the terminal R_DONE encoding at state 5.
+recovery_sva_txt = read("sva/i2c_state_sva.sv")
+recovery_rtl_txt = read("rtl/i2c_bus_recovery.v")
+if ("R_DONE   = 3'd5" in recovery_rtl_txt and
+        "recovery_state <= 3'd5" in recovery_sva_txt):
+    ok("recovery-state assertion accepts the RTL's terminal R_DONE state")
+else:
+    bad("recovery-state assertion disagrees with the RTL state encoding")
+
+# Random loopback tests must not allow random register writes to perturb the
+# hardware configuration that the self-checking transfer expects.
+random_test_txt = read("test/i2c_tests.svh")
+if ("ar.reads_only = 1'b1;" in random_test_txt and
+        'bit reads_only = 1\'b0;' in apb_seq_txt and
+        "dir == apb_seq_item::APB_READ" in apb_seq_txt and
+        'ral_wr("CTRL", 32\'h0000_0000);' in vseq_txt):
+    ok("random loopback APB stimulus is non-destructive and CTRL mode is reset")
+else:
+    bad("random loopback APB stimulus can corrupt the subsequent transfer setup")
+
 # The scoreboard's register/FIFO reference state must observe asynchronous reset.
 if ("@(negedge apb_vif.presetn);" in sb_txt and
         "reset_model_state();" in sb_txt and

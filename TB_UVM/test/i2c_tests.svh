@@ -1523,6 +1523,11 @@ class i2c_random_test extends i2c_base_test;
     for (int round = 0; round < num_rounds; round++) begin
       ar = apb_random_seq::type_id::create($sformatf("apb_rand_%0d", round));
       ar.num_trans = 20;
+      ar.reads_only = 1'b1;
+      // This test's scoreboard assumes each loopback round starts from its own
+      // controlled setup. Random writes to CTRL, FIFO ports, target identity,
+      // or timing registers can invalidate that setup (or create unrelated bus
+      // predictions). Keep the APB stimulus randomized, but read-only here.
       ar.start(env.apb_sqr);
 
       lb = i2c_loopback_vseq::type_id::create($sformatf("lb_%0d", round));

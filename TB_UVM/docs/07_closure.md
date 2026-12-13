@@ -67,7 +67,7 @@ wired to itself, `CTRL_ONLY` = DUT as master against the external target agent,
 | 34 | `i2c_multicontroller_test` | TGT_ONLY | traffic to a foreign address is ignored, DUT stays idle | — |
 | 35 | `i2c_recovery_test` | LOOPBACK | `BUS_RECOVERY` releases a stuck bus | — |
 | 36 | `i2c_filter_test` | LOOPBACK | the input filter rejects short pulses and passes long ones | **N5** (`MASK=0` disables the entry) |
-| 37 | `i2c_random_test` | LOOPBACK | random APB + random loopback traffic | — |
+| 37 | `i2c_random_test` | LOOPBACK | randomized read-only APB traffic plus random loopback transfers | — |
 
 Rule applied throughout: **where the RTL deviates, the test asserts what the
 RTL is documented to do and that the DUT remains usable — it never asserts the
