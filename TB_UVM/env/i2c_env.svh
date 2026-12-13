@@ -159,6 +159,10 @@ class i2c_env extends uvm_env;
 
     //----------------------------------------------------- RAL predictor
     if (cfg.has_ral) begin
+      // Route RAL frontdoor requests through the typed APB sequencer and adapter.
+      // Without this binding, UVM can submit a generic reg item to apb_sqr and
+      // the sequencer fails to cast it to apb_seq_item at send_request().
+      ral.default_map.set_sequencer(apb_h.sqr, adapter);
       // the predictor, not the map, owns the mirror (see the file header)
       ral.default_map.set_auto_predict(0);
       apb_h.ap.connect(predictor.bus_in);
