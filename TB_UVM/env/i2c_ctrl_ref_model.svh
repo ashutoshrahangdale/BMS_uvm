@@ -12,13 +12,16 @@
 // Rules implemented here, each traceable to evidence:
 //
 //  * START=1, READB=0 : START (or repeated START if a transfer is open), then
-//    transmit FBYTE and expect ACK on it.  FBYTE[0] is the R/W bit of the
-//    address byte, so a read transaction is opened by FBYTE = {addr, 1'b1}.
+//    transmit FBYTE and expect the configured address ACK/NACK. FBYTE[0] is
+//    the R/W bit of the address byte, so a read transaction is opened by
+//    FBYTE = {addr, 1'b1}.
+//  * START=0, READB=0 : transmit FBYTE; expect a data ACK only when an
+//    address phase selected the peer and its data policy allows ACK. An
+//    unaddressed recovery byte is therefore expected to be NACKed.
 //  * START=1, READB=1 : *illegal* -- a byte cannot start a transfer and be
 //    received at the same time.  That is finding N1 (READB on the address entry
 //    breaks the transfer); the model refuses to predict anything for the rest
 //    of the stream and hands the case to the exclusion SB_EXCL_BUS_FAULT.
-//  * START=0, READB=0 : transmit FBYTE, expect ACK  (write data byte).
 //  * START=0, READB=1 : receive FBYTE bytes (FBYTE=0 means 256, finding F1).
 //    NAKOK=1 means the controller NACKs the last received byte.
 //  * STOP=1  : STOP ends the transfer after this entry.
@@ -70,6 +73,7 @@ class i2c_ctrl_ref_model extends uvm_object;
   bit       illegal     = 1'b0;   // N1 seen: prediction disabled for this stream
   bit       peer_addr_ack = 1'b1; // configured external target response
   bit       peer_data_ack = 1'b1;
+  bit       peer_selected = 1'b0; // target ACKed the current START/address
   bit [7:0] addr_byte   = 8'h00;
   bus_dir_e cur_dir     = BUS_WRITE;
   int       rd_remaining = 0;     // bytes still to be received
@@ -91,7 +95,7 @@ class i2c_ctrl_ref_model extends uvm_object;
 
   function void clear();
     pred.delete();
-    in_xfer = 1'b0; illegal = 1'b0; addr_byte = 8'h00;
+    in_xfer = 1'b0; illegal = 1'b0; peer_selected = 1'b0; addr_byte = 8'h00;
     cur_dir = BUS_WRITE; rd_remaining = 0;
     n_entries = 0; n_start = 0; n_rstart = 0; n_stop = 0;
     n_bytes_tx = 0; n_bytes_rx = 0; n_illegal_n1 = 0; n_read_256 = 0; n_rcont = 0;
@@ -128,6 +132,7 @@ class i2c_ctrl_ref_model extends uvm_object;
       p.expect_ack  = peer_addr_ack; // configured peer response (may NACK address)
       p.byte_index  = 0;
       pred.push_back(p);
+      peer_selected = p.expect_ack;
 
       addr_byte = e.fbyte;
       cur_dir   = p.rw;
@@ -140,7 +145,7 @@ class i2c_ctrl_ref_model extends uvm_object;
         p.sym = SYM_STOP; p.data = 8'h00; p.addr = '0; p.rw = BUS_WRITE;
         p.expect_ack = 1'b0; p.byte_index = -1;
         pred.push_back(p);
-        n_stop++; in_xfer = 1'b0;
+        n_stop++; in_xfer = 1'b0; peer_selected = 1'b0;
       end
       return;
     end
@@ -167,7 +172,9 @@ class i2c_ctrl_ref_model extends uvm_object;
       p.data       = e.fbyte;
       p.addr       = '0;
       p.rw         = BUS_WRITE;
-      p.expect_ack = peer_data_ack;
+      // Data can be ACKed only after a START/address phase selected the peer.
+      // A recovery byte sent after FMTRST has no active target, so it is NACKed.
+      p.expect_ack = peer_data_ack && peer_selected;
       p.byte_index = 1;
       pred.push_back(p);
       n_bytes_tx++;
@@ -182,6 +189,7 @@ class i2c_ctrl_ref_model extends uvm_object;
       pred.push_back(p);
       n_stop++;
       in_xfer = 1'b0;
+      peer_selected = 1'b0;
     end
   endfunction
 

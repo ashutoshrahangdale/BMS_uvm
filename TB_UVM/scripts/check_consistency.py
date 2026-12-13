@@ -769,6 +769,18 @@ if ("@(negedge apb_vif.presetn);" in sb_txt and
 else:
     bad("scoreboard reference models do not track asynchronous DUT reset")
 
+# Controller bus predictions must distinguish a NACKed/unaddressed peer from an
+# acknowledged START, including the FMTRST recovery path that drops transfer state.
+ctrl_ref_txt = read("env/i2c_ctrl_ref_model.svh")
+if ("bit       peer_selected" in ctrl_ref_txt and
+        "peer_selected = p.expect_ack;" in ctrl_ref_txt and
+        "peer_data_ack && peer_selected" in ctrl_ref_txt and
+        "peer_selected = 1'b0" in ctrl_ref_txt and
+        "if (tr.data[1]) ctrl.clear();" in sb_txt):
+    ok("controller reference model predicts NACK for unaddressed data and clears selection on STOP/FMT reset")
+else:
+    bad("controller reference model may predict ACK without an acknowledged peer selection")
+
 # Plain-register shadow writes must apply APB byte strobes before writable masks.
 if "tr.data & i2c_reg_adapter::wmask(tr.strb)" in sb_txt:
     ok("scoreboard register shadow honors APB PSTRB lane masking")
