@@ -134,6 +134,9 @@ class i2c_env extends uvm_env;
     if (cfg.has_scoreboard) begin
       sb = i2c_scoreboard::type_id::create("sb", this);
       uvm_config_db#(time)::set(this, "sb", "pclk_period", cfg.pclk_period);
+      // The scoreboard observes asynchronous reset so its independent models
+      // follow the same reset that clears the DUT register/FIFO state.
+      uvm_config_db#(virtual apb_if)::set(this, "sb", "apb_vif", apb_vif);
     end
     if (cfg.has_coverage)
       cov = i2c_coverage::type_id::create("cov", this);

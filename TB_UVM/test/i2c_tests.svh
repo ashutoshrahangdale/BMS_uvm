@@ -125,9 +125,9 @@ class i2c_reset_test extends i2c_base_test;
     if (v !== 32'h0)
       `uvm_error("RESET", $sformatf("CTRL after reset = 0x%08h, expected 0", v))
     dut_read("STATUS", v);
-    if ((v & 32'h3E7) !== 32'h0000_0334)
-      `uvm_error("RESET", $sformatf("STATUS FIFO flags after reset = 0x%03h, expected 0x334 (all FIFOs empty)",
-                 v & 32'h3E7))
+    if ((v & 32'h3E7) !== (32'h0000_0334 & 32'h3E7))
+      `uvm_error("RESET", $sformatf("STATUS FIFO flags after reset = 0x%03h, expected 0x%03h (all FIFOs empty)",
+                 v & 32'h3E7, 32'h0000_0334 & 32'h3E7))
   endtask
 endclass
 

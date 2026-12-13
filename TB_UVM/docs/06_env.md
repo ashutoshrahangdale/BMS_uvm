@@ -13,7 +13,7 @@ that is a *check* is traceable to a number the RTL was measured to produce
 | `env/i2c_fifo_ref_model.svh` | `i2c_fifo_ref_model`: the four 64-deep FIFOs with the DUT's own depth, drop and empty-pop rules, level history for the 2-cycle latency window, and the STATUS / FIFO_STATUS register images. |
 | `env/i2c_ctrl_ref_model.svh` | `i2c_ctrl_ref_model`: FMT command -> predicted bus symbols (`pred_sym_s`), including the N1 illegal encoding and the FBYTE=0 -> 256-byte rule. |
 | `env/i2c_tgt_ref_model.svh` | `i2c_tgt_ref_model`: address match with MASK=0 semantics, ACK/NACK policy with `TARGET_ACK_CTRL`, TX queue mirror, `TARGET_NACK_COUNT` shadow. |
-| `env/i2c_scoreboard.svh` | `i2c_scoreboard`: three stages (APB / bus / probe), independent shadow, exclusion counters, drain check in `check_phase`. |
+| `env/i2c_scoreboard.svh` | `i2c_scoreboard`: three stages (APB / bus / probe), independent shadow, asynchronous reset tracking, exclusion counters, drain check in `check_phase`. |
 | `env/i2c_coverage.svh` | `i2c_coverage` + three `uvm_subscriber` children: 5 covergroups, 22 coverpoints, 6 crosses, 91 bin sets. |
 | `env/i2c_env.svh` | `i2c_env`: builds agents/monitors/RAL/scoreboard/coverage, binds the predictor, connects every analysis port. |
 
@@ -107,7 +107,7 @@ SDA. Those come out of the bus stage with the `BUS_FAULT` exclusion tag.
 | Access | Check | Excluded when |
 |--------|-------|--------------|
 | any | `PSLVERR` must equal `(paddr[11:8]!=0) \|\| (offset > 0x8C)` | never -- this is observation **O2**, and a mismatch is always an error |
-| write to a plain register | shadow updated with `data & writable_mask` | never |
+| write to a plain register | shadow updated with `data & PSTRB_byte_mask & writable_mask` | never |
 | write `FDATA` | FMT FIFO push; a *drop* is counted as `FMT_DROP` | never (a drop is legal) |
 | write `TXDATA` | TX FIFO push + target model queue | never |
 | write `FIFO_CTRL` | the four flushes, and clearing the pending predictions on `FMTRST` | never |
@@ -130,6 +130,11 @@ are idle; RX levels are compared at the decoded byte boundary. One-deep stale
 levels are accepted and counted (`n_lvl_late`). ACQ level is checked through
 `TARGET_FIFO_STATUS` and the directed ACQDATA sequence instead: the internal
 probe can race the target's enqueue and APB read-pop handshakes.
+
+The scoreboard also watches `presetn` on the APB interface. On each asynchronous
+reset assertion it clears the plain-register shadow, FIFO history, controller
+prediction, target transfer state, and mirrored target configuration, so reads
+after an in-test reset are judged against reset state rather than pre-reset data.
 
 **Drain (`check_phase`)**: predicted symbols that never appeared are reported
 with the first one named. FIFO contents left over are reported at `UVM_MEDIUM`

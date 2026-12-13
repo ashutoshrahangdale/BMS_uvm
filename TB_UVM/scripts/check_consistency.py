@@ -700,6 +700,50 @@ if "|=> (u_core.bus_free === 1'b0)" in bus_sva_txt:
 else:
     bad("bus-free SVA incorrectly checks a registered output in the same cycle")
 
+# Test hooks may customize agent config during build_phase, so nested config
+# objects must exist before configure_cfg() is called.
+base_test_cfg = read("test/i2c_base_test.svh")
+if (base_test_cfg.find('cfg.tgt_cfg  = i2c_tgt_cfg') <
+        base_test_cfg.rfind("    configure_cfg();") and
+        'cfg.ctrl_cfg = i2c_ctrl_cfg::type_id::create("ctrl_cfg")' in base_test_cfg):
+    ok("nested agent configuration handles exist before test configure_cfg()")
+else:
+    bad("test configure_cfg() can dereference an uninitialized nested agent config")
+
+# Non-rand APB constraint controls must be assigned before randomize(), not
+# constrained in an inline randomize-with block.
+apb_seq_txt = read("seq/apb_sequences.svh")
+if all(token in apb_seq_txt for token in (
+        "tr.allow_unmapped = 1'b1;", "tr.allow_misaligned = 1'b1;",
+        "tr.allow_high = 1'b1;", "addr[7:0] > 8'h8C;",
+        "addr[1:0] != 2'b00;", "addr[11:8] != 4'h0;")) and not re.search(
+        r"randomize\(\)\s+with\s*\{[^}]*\ballow_(?:unmapped|misaligned|high)\b",
+        apb_seq_txt, re.S):
+    ok("APB illegal-address sequences set non-rand allow flags before randomization")
+else:
+    bad("APB illegal-address sequences constrain non-rand allow flags inline")
+
+# The scoreboard's register/FIFO reference state must observe asynchronous reset.
+if ("@(negedge apb_vif.presetn);" in sb_txt and
+        "reset_model_state();" in sb_txt and
+        '"apb_vif", apb_vif' in read("env/i2c_env.svh")):
+    ok("scoreboard reference models are reset on asynchronous DUT reset")
+else:
+    bad("scoreboard reference models do not track asynchronous DUT reset")
+
+# Plain-register shadow writes must apply APB byte strobes before writable masks.
+if "tr.data & i2c_reg_adapter::wmask(tr.strb)" in sb_txt:
+    ok("scoreboard register shadow honors APB PSTRB lane masking")
+else:
+    bad("scoreboard register shadow ignores APB PSTRB lane masking")
+
+# Reset test must compare only the STATUS bits covered by its mask.
+reset_test_txt = read("test/i2c_tests.svh")
+if "32'h0000_0334 & 32'h3E7" in reset_test_txt:
+    ok("reset test masks the expected STATUS value consistently")
+else:
+    bad("reset test compares a STATUS expected value outside its mask")
+
 # (8) bus data items must retain the R/W bit from their address byte; the
 # scoreboard uses it to account independently for RX, TX, and target ACQ.
 if ("current_dir   = d[0] ? BUS_READ : BUS_WRITE;" in bus_mon_txt and
