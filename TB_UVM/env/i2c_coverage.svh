@@ -113,7 +113,7 @@ class i2c_cov_bus extends uvm_subscriber #(i2c_item);
     cp_stretch: coverpoint it.stretch_cycles {
       bins none  = {0};
       bins tiny  = {[1:2]};
-      bins small = {[3:8]};
+      bins small_stretch = {[3:8]};
       bins mid   = {[9:32]};
       bins large = {[33:$]};
     }

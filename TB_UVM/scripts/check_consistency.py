@@ -622,7 +622,7 @@ else:
             f"missing={sorted(set(enum_offsets.values())-set(bins))}")
 
 # (3) every analysis imp of the scoreboard must be connected in the env
-imps = re.findall(r"uvm_analysis_imp\s*#\([^)]*\)\s*(\w+);", sb_txt)
+imps = re.findall(r"uvm_analysis_imp(?:_\w+)?\s*#\([^)]*\)\s*(\w+);", sb_txt)
 if not imps:
     bad("scoreboard declares no analysis imp")
 for imp in imps:
