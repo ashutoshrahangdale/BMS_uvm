@@ -336,13 +336,12 @@ module i2c_controller_fsm (
             end else if (tcount_q >= t_high_eff) begin
               sampled_bit_q <= sda_i;
               if (ack_phase && !reading && sda_i && !cmd_nakok_q) begin
-                // Park directly in NACK_HOLD with SCL still high. Dropping
-                // SCL here and raising it again in ST_BIT_END creates a
-                // spurious ninth-to-next-byte clock edge while software is
-                // servicing the NACK.
+                // Complete the ACK clock with its falling edge, then hold
+                // SCL low. Raising it again in NACK_HOLD creates a spurious
+                // next-byte clock edge while software is servicing the NACK.
                 event_nack_o <= 1'b1;
                 nack_cnt_q   <= 31'd0;
-                scl_o        <= 1'b1;
+                scl_o        <= 1'b0;
                 sda_o        <= 1'b1;
                 state_q      <= ST_NACK_HOLD;
               end else begin
@@ -516,9 +515,10 @@ module i2c_controller_fsm (
 
           //-------------------------------------------------------------------
           ST_NACK_HOLD: begin
-            // Unexpected NACK: SCL high / SDA released until software clears
-            // CONTROLLER_EVENTS.NACK, or the NACK handler timeout expires.
-            scl_o <= 1'b1;
+            // Unexpected NACK: hold the bus with SCL low and SDA released
+            // until software clears CONTROLLER_EVENTS.NACK, or the NACK
+            // handler timeout expires.
+            scl_o <= 1'b0;
             sda_o <= 1'b1;
             if (nack_timeout_en_i && (nack_cnt_q >= nack_timeout_val_i)) begin
               event_unhandled_nack_timeout_o <= 1'b1;
