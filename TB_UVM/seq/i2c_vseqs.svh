@@ -127,9 +127,9 @@ class i2c_ctrl_read_vseq extends i2c_base_vseq;
     wait_controller_idle(poll_cycles, ok);
 
     ral_rd("HOST_FIFO_STATUS", v);
-    if (v[11:0] < num_bytes)
+    if (v[27:16] < num_bytes)
       `uvm_error("VSEQ", $sformatf("RX FIFO holds %0d bytes after a %0d-byte read",
-                 v[11:0], num_bytes))
+                 v[27:16], num_bytes))
 
     for (int i = 0; i < num_bytes; i++) begin
       pop_rx(d);
@@ -206,9 +206,9 @@ class i2c_read_256_vseq extends i2c_base_vseq;
     wait_controller_idle(poll_cycles * 8, ok);
 
     ral_rd("HOST_FIFO_STATUS", v);
-    if (v[11:0] != 64)
+    if (v[27:16] != 64)
       `uvm_error("VSEQ", $sformatf("RX level after a 256-byte read is %0d, expected the FIFO to be full (64)",
-                 v[11:0]))
+                 v[27:16]))
 
     ral_rd("INTR_STATE", v);
     if (v[3] !== 1'b1)
@@ -366,7 +366,8 @@ class i2c_loopback_vseq extends i2c_base_vseq;
   task body();
     bit ok;
     bit [7:0] d;
-    uvm_reg_data_t v;
+    uvm_reg_data_t v, raw;
+    acq_entry_s ae;
 
     if (pattern.size() == 0)
       for (int i = 0; i < num_bytes; i++) pattern.push_back(8'hC0 + i[7:0]);
@@ -386,8 +387,8 @@ class i2c_loopback_vseq extends i2c_base_vseq;
     wait_controller_idle(poll_cycles, ok);
 
     ral_rd("HOST_FIFO_STATUS", v);
-    if (v[11:0] < num_bytes)
-      `uvm_error("VSEQ", $sformatf("loopback read: RX level %0d, expected %0d", v[11:0], num_bytes))
+    if (v[27:16] < num_bytes)
+      `uvm_error("VSEQ", $sformatf("loopback read: RX level %0d, expected %0d", v[27:16], num_bytes))
     for (int i = 0; i < num_bytes; i++) begin
       pop_rx(d);
       if (pattern.size() > i && d !== pattern[i])
@@ -395,18 +396,46 @@ class i2c_loopback_vseq extends i2c_base_vseq;
                    i, d, pattern[i]))
     end
 
+    // The target-side capture path records address and transaction markers
+    // in ACQ; it does not feed the controller RX FIFO.
+    ral_rd("TARGET_FIFO_STATUS", v);
+    if (v[27:16] != 2)
+      `uvm_error("VSEQ", $sformatf("loopback read: ACQ level %0d, expected START and STOP", v[27:16]))
+    else begin
+      pop_acq(ae, raw);
+      if (raw[10:0] !== {ACQ_START, {my_addr, 1'b1}})
+        `uvm_error("VSEQ", $sformatf("loopback read ACQ START = 0x%03h", raw[10:0]))
+      pop_acq(ae, raw);
+      if (raw[10:0] !== {ACQ_STOP, 8'h00})
+        `uvm_error("VSEQ", $sformatf("loopback read ACQ STOP = 0x%03h", raw[10:0]))
+    end
+
     // --- the DUT target is written by the DUT controller --------------------
     cmd_start_write(my_addr);
     for (int i = 0; i < num_bytes; i++)
       cmd_write_byte(pattern[i], .stop(i == num_bytes - 1));
     wait_controller_idle(poll_cycles, ok);
-    for (int i = 0; i < num_bytes; i++) begin
-      pop_rx(d);
-      if (d !== pattern[i])
-        `uvm_error("VSEQ", $sformatf("loopback write byte %0d = 0x%02h, expected 0x%02h",
-                   i, d, pattern[i]))
+
+    ral_rd("TARGET_FIFO_STATUS", v);
+    if (v[27:16] != num_bytes + 2) begin
+      `uvm_error("VSEQ", $sformatf("loopback write: ACQ level %0d, expected %0d entries",
+                 v[27:16], num_bytes + 2))
+    end else begin
+      for (int i = 0; i < num_bytes + 2; i++) begin
+        pop_acq(ae, raw);
+        if (i == 0) begin
+          if (raw[10:0] !== {ACQ_START, {my_addr, 1'b0}})
+            `uvm_error("VSEQ", $sformatf("loopback write ACQ START = 0x%03h", raw[10:0]))
+        end else if (i == num_bytes + 1) begin
+          if (raw[10:0] !== {ACQ_STOP, 8'h00})
+            `uvm_error("VSEQ", $sformatf("loopback write ACQ STOP = 0x%03h", raw[10:0]))
+        end else if (raw[10:0] !== {ACQ_NONE, pattern[i - 1]}) begin
+          `uvm_error("VSEQ", $sformatf("loopback write ACQ byte %0d = 0x%03h, expected 0x%03h",
+                     i - 1, raw[10:0], {ACQ_NONE, pattern[i - 1]}))
+        end
+      end
     end
-    `uvm_info("VSEQ", $sformatf("loopback move of %0d bytes in both directions completed", num_bytes), UVM_LOW)
+    `uvm_info("VSEQ", $sformatf("loopback moved %0d bytes through RX and ACQ in both directions", num_bytes), UVM_LOW)
   endtask
 endclass
 

@@ -575,6 +575,8 @@ if not any("mismatch" in f or " vs " in f for f in fails):
 print("\n[9] environment wiring (batch 4)")
 env_txt = read("env/i2c_env.svh")
 sb_txt  = read("env/i2c_scoreboard.svh")
+bus_mon_txt = read("env/i2c_bus_monitor.svh")
+vseq_txt = read("seq/i2c_vseqs.svh")
 cov_txt = read("env/i2c_coverage.svh")
 cfg_txt = read("env/i2c_env_cfg.svh")
 
@@ -678,7 +680,23 @@ if re.search(r"ral\.default_map\.set_sequencer\(\s*apb_h\.sqr\s*,\s*adapter\s*\)
 else:
     bad("RAL default map is not bound to the APB sequencer and adapter")
 
-# (8) the two self-sampled coverage groups must be sampled somewhere
+# (8) bus data items must retain the R/W bit from their address byte; the
+# scoreboard uses it to account independently for RX, TX, and target ACQ.
+if ("current_dir   = d[0] ? BUS_READ : BUS_WRITE;" in bus_mon_txt and
+        "it.rw = current_dir;" in bus_mon_txt and
+        "if (dut_is_controller && !controller_transmits)" in sb_txt and
+        "void'(fifo.push_acq(acq));" in sb_txt):
+    ok("bus direction and distinct RX/TX/ACQ FIFO accounting are wired")
+else:
+    bad("bus direction or RX/TX/ACQ FIFO accounting is incomplete")
+
+# (9) HOST_FIFO_STATUS stores RX level in bits [27:16], not [11:0].
+if re.search(r'loopback read: RX level %0d, expected %0d", v\[27:16\]', vseq_txt):
+    ok("loopback checks the RX level from HOST_FIFO_STATUS[27:16]")
+else:
+    bad("loopback reads the wrong HOST_FIFO_STATUS field for RX level")
+
+# (10) the two self-sampled coverage groups must be sampled somewhere
 for api in ("sample_interrupt", "sample_feature", "sample_error"):
     if re.search(r"function void %s\(" % api, cov_txt):
         ok(f"coverage API {api}() exists for the tests to call")

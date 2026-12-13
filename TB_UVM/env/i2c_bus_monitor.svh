@@ -26,6 +26,7 @@ class i2c_bus_monitor extends uvm_monitor;
   int unsigned n_start, n_rstart, n_stop, n_addr, n_data, n_nack, n_stretch;
   int unsigned min_scl_high, max_scl_high;
   int unsigned min_scl_low,  max_scl_low;
+  bus_dir_e current_dir = BUS_WRITE;
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
@@ -149,10 +150,14 @@ class i2c_bus_monitor extends uvm_monitor;
     it.source  = "bus_monitor";
     if (is_addr) begin
       it.addr       = {3'd0, d[7:1]};
-      it.rw         = d[0] ? BUS_READ : BUS_WRITE;
+      current_dir   = d[0] ? BUS_READ : BUS_WRITE;
+      it.rw         = current_dir;
       it.byte_index = 0;
       n_addr++;
     end else begin
+      // The direction is encoded only in the address byte. Preserve it on
+      // subsequent data items so FIFO accounting can distinguish TX from RX.
+      it.rw = current_dir;
       n_data++;
     end
     if (!ack) n_nack++;
