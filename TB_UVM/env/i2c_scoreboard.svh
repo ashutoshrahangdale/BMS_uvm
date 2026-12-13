@@ -75,6 +75,7 @@ class i2c_scoreboard extends uvm_scoreboard;
   bit ctrl_llpbk        = 1'b0;
   int unsigned ctrl_read_remaining = 0;
   bit target_restart_pending = 1'b0;
+  bit [3:0] last_ctrl_state = 4'd0, last_tgt_state = 4'd0;
 
   //----------------------------------------------------------- statistics
   int unsigned n_apb = 0, n_apb_rd = 0, n_apb_wr = 0;
@@ -322,14 +323,18 @@ class i2c_scoreboard extends uvm_scoreboard;
       //----------------------------------------------------- (c) read data
       case (off)
         //-------------------------------------- live FIFO level/flag views
-        8'h14: if (check_status) begin
-          // hostidle/targetidle/ack_ctrl_stretch are FSM states, not FIFO flags
+        8'h14: if (check_status && last_ctrl_state == 4'd0 && last_tgt_state == 4'd0) begin
+          // Compare FIFO flags only with both engines idle. During active bus
+          // traffic, the RTL changes FIFO flags at internal handshakes before
+          // the passive bus decoder can retire the corresponding reference event.
           mask = 32'h0000_03E7;
           exp  = {22'd0, fifo.status_bits()};
           got  = tr.rdata & mask;
           n_data_check++;
           if (got !== exp)
             fail("APB", $sformatf("STATUS read 0x%08h, FIFO model says 0x%08h", got, exp));
+        end else begin
+          n_data_skip++;
         end
         8'h2C: begin
           exp = fifo.host_fifo_status_word_at(t - lat_t);
@@ -538,15 +543,16 @@ class i2c_scoreboard extends uvm_scoreboard;
   function void write_probe(i2c_probe_item pi);
     int lo, hi;
 
+    last_ctrl_state = pi.ctrl_state;
+    last_tgt_state  = pi.tgt_state;
     n_probe++;
     if (!probe_enabled) return;
 
     // levels: accept anything inside the window [level(t-latency), level(t)]
-    // The controller fetches an FMT entry before its START/setup timing; the
-    // target fetches TX data before clocking the byte. Bus-derived model events
-    // are observed at the end of those operations, so compare those queues only
-    // while their engines are idle. RX and ACQ transitions are matched at the
-    // decoded data/marker boundary and retain the normal latency window.
+    // The controller fetches FMT before START timing; the target fetches TX
+    // before clocking a byte and enqueues ACQ before the passive decoder emits
+    // its event. Compare those queues only when their engines are idle. RX
+    // transitions are checked at the decoded byte boundary.
     if (pi.ctrl_state == 4'd0 && !lvl_ok(pi.fmt_lvl, FIFO_FMT, hi, lo))
       fail("PROBE", $sformatf("FMT level %0d outside model window [%0d..%0d]",
                               pi.fmt_lvl, lo, hi));
@@ -556,7 +562,7 @@ class i2c_scoreboard extends uvm_scoreboard;
     if (pi.tgt_state == 4'd0 && !lvl_ok(pi.tx_lvl, FIFO_TX, hi, lo))
       fail("PROBE", $sformatf("TX level %0d outside model window [%0d..%0d]",
                               pi.tx_lvl, lo, hi));
-    if (!lvl_ok(pi.acq_lvl, FIFO_ACQ, hi, lo))
+    if (pi.tgt_state == 4'd0 && !lvl_ok(pi.acq_lvl, FIFO_ACQ, hi, lo))
       fail("PROBE", $sformatf("ACQ level %0d outside model window [%0d..%0d]",
                               pi.acq_lvl, lo, hi));
   endfunction
