@@ -791,6 +791,28 @@ if proc_bad or proc_depth != 0:
 else:
     ok("top-level initial processes are not nested and begin/end blocks balance")
 
+# Interface assertions are standalone concurrent assertion statements and must
+# end with semicolons. Also guard against reserved SystemVerilog keywords used
+# as method names and procedural use-before-declaration in i2c_if.
+sv_sources = glob.glob(os.path.join(ROOT, "if/*.sv")) + glob.glob(os.path.join(ROOT, "env/*.svh"))
+assertion_semicolon_errors = []
+reserved_matches = []
+for path in sv_sources:
+    text = open(path).read()
+    for lineno, line in enumerate(text.splitlines(), 1):
+        if "else $error(" in line and not line.rstrip().endswith(";"):
+            assertion_semicolon_errors.append(f"{os.path.relpath(path, ROOT)}:{lineno}")
+    if re.search(r"\bfunction\s+(?:automatic\s+)?(?:bit|void|int|logic)\s+matches\b|\.matches\s*\(", text):
+        reserved_matches.append(os.path.relpath(path, ROOT))
+i2c_interface = read("if/i2c_if.sv")
+flag_decl = i2c_interface.find("bit check_sda_stable;")
+flag_use = i2c_interface.find("check_sda_stable = 1'b0;")
+if assertion_semicolon_errors or reserved_matches or flag_decl < 0 or flag_use < 0 or flag_decl > flag_use:
+    bad(f"SV interface syntax guard failed: missing assertion semicolons={assertion_semicolon_errors}, "
+        f"reserved matches identifiers={reserved_matches}, declaration-before-use={flag_decl <= flag_use}")
+else:
+    ok("interface assertions terminate cleanly; identifiers and declaration order are legal")
+
 plusargs = set()
 for f in glob.glob(os.path.join(ROOT, WIN, "*")) + glob.glob(os.path.join(ROOT, "scripts", "*")):
     if f.endswith((".bat", ".ps1", ".sh", ".tcl")):

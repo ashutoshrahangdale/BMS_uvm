@@ -160,7 +160,7 @@ class i2c_target_driver extends uvm_driver #(i2c_tgt_cmd);
             end
             if (scl_fall && (bitcnt == 8)) begin
               rw      = shift[0];
-              matched = cfg.matches(shift[7:1]) ||
+              matched = cfg.addr_matches(shift[7:1]) ||
                         (cfg.gc_en && (shift == 8'h00));
               ack_val = matched && cfg.ack_addr;
               vif.tgt_cb.sda_low_t <= ack_val ? 1'b1 : 1'b0;

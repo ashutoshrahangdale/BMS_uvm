@@ -31,6 +31,7 @@ interface i2c_if (input logic clk);
   logic scl_low_c,   sda_low_c;     // participant 1 : external controller
   logic scl_low_t,   sda_low_t;     // participant 2 : external target
   logic scl_low_g,   sda_low_g;     // participant 3 : fault injector
+  bit check_sda_stable;
 
   assign scl = ~(scl_low_dut | scl_low_c | scl_low_t | scl_low_g);
   assign sda = ~(sda_low_dut | sda_low_c | sda_low_t | sda_low_g);
@@ -148,8 +149,6 @@ interface i2c_if (input logic clk);
   // Optional: SDA may only change while SCL is low (START/STOP excepted).
   // Enabled by tests that do not inject faults (default off so that fault and
   // arbitration tests are not penalised).
-  bit check_sda_stable;
-
   property p_sda_stable_when_scl_high;
     @(posedge clk) disable iff (!check_sda_stable)
       (scl === 1'b1) && $past(scl === 1'b1) && $stable(scl) |-> $stable(sda);
@@ -161,7 +160,7 @@ interface i2c_if (input logic clk);
   endproperty
 
   A_SDA_STABLE_WHEN_SCL_HIGH : assert property (p_sda_stable_when_scl_high)
-    else $error("I2C_IF: SDA changed while SCL high (illegal START/STOP)")
+    else $error("I2C_IF: SDA changed while SCL high (illegal START/STOP)");
 
   C_START_DETECTED : cover property (p_start_is_sda_fall_while_scl_high);
 

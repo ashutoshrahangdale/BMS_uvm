@@ -258,7 +258,7 @@ reading the level register at the moment the FIFO is full, and by the `tx_stretc
 ## 11. Residual items
 
 1. **No UVM compile in this environment.** Everything in `env/ seq/ test/` is checked statically
-   (`scripts/check_consistency.py`, now 231 structural checks) but never compiled. The first Questa run will
+   (`scripts/check_consistency.py`, now 232 structural checks) but never compiled. The first Questa run will
    surface tool-level issues; the guide's own bring-up list (§44) is reproduced in `README.md`.
 2. **The guide's directed TB was not among the supplied project inputs** — only its description (24 tests, `TB/tb_i2c_apb_top.v`) was available.
    Nothing from it could be reused; the tests were reconstructed from the descriptions and the RTL.

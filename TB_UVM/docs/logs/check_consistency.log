@@ -239,6 +239,7 @@
   PASS  14 test names used by the delivery scripts all exist
   PASS  run matrix: 58 runs, declared and computed agree
   PASS  top-level initial processes are not nested and begin/end blocks balance
+  PASS  interface assertions terminate cleanly; identifiers and declaration order are legal
   PASS  plusargs used by the scripts are all read by the top: ['PCLK_MHZ', 'UVM_TESTNAME', 'UVM_VERBOSITY']
   PASS  run.bat and regress.ps1 key on the verdict i2c_base_test prints
   PASS  Linux/VCS regression parsers strip inline comments and require the explicit PASS marker
@@ -257,5 +258,5 @@
   PASS  known-bug mode is used by 1 test(s), each with a reason
 
 ======================================================================
-checks run: 231   failures: 0
+checks run: 232   failures: 0
 ======================================================================

@@ -9,6 +9,7 @@ TB_UVM/*.wlf
 TB_UVM/*.ucdb
 TB_UVM/ucdb*
 TB_UVM/transcript
+BMS_uvm_project.zip
 *.vvp
 
 # Python cache

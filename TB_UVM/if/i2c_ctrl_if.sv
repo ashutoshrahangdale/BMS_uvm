@@ -31,7 +31,7 @@ interface i2c_ctrl_if (input logic clk, input logic presetn);
   endproperty
 
   A_COMBINED_IS_OR : assert property (p_combined_is_or)
-    else $error("I2C_CTRL_IF: intr_combined != |intr")
+    else $error("I2C_CTRL_IF: intr_combined != |intr");
 
   // No X on the interrupt/DMA outputs once reset is released.
   property p_no_x_on_outputs;
@@ -40,7 +40,7 @@ interface i2c_ctrl_if (input logic clk, input logic presetn);
   endproperty
 
   A_NO_X_ON_IRQ_DMA : assert property (p_no_x_on_outputs)
-    else $error("I2C_CTRL_IF: X on interrupt/DMA outputs")
+    else $error("I2C_CTRL_IF: X on interrupt/DMA outputs");
 
   // Interrupts must be cleared while reset is asserted.
   property p_irq_zero_in_reset;
@@ -48,7 +48,7 @@ interface i2c_ctrl_if (input logic clk, input logic presetn);
   endproperty
 
   A_IRQ_ZERO_IN_RESET : assert property (p_irq_zero_in_reset)
-    else $error("I2C_CTRL_IF: interrupt asserted during reset")
+    else $error("I2C_CTRL_IF: interrupt asserted during reset");
 
   C_ANY_IRQ      : cover property (@(posedge clk) disable iff(!presetn) (|intr));
   C_DMA_TX_REQ   : cover property (@(posedge clk) disable iff(!presetn) dma_tx_req);
