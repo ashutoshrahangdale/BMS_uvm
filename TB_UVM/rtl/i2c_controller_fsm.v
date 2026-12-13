@@ -335,8 +335,20 @@ module i2c_controller_fsm (
               state_q <= ST_BIT_END;
             end else if (tcount_q >= t_high_eff) begin
               sampled_bit_q <= sda_i;
-              scl_o   <= 1'b0;
-              state_q <= ST_BIT_END;
+              if (ack_phase && !reading && sda_i && !cmd_nakok_q) begin
+                // Park directly in NACK_HOLD with SCL still high. Dropping
+                // SCL here and raising it again in ST_BIT_END creates a
+                // spurious ninth-to-next-byte clock edge while software is
+                // servicing the NACK.
+                event_nack_o <= 1'b1;
+                nack_cnt_q   <= 31'd0;
+                scl_o        <= 1'b1;
+                sda_o        <= 1'b1;
+                state_q      <= ST_NACK_HOLD;
+              end else begin
+                scl_o   <= 1'b0;
+                state_q <= ST_BIT_END;
+              end
             end else begin
               if (reading && !ack_phase && !unstable_sent_q &&
                   (sda_i != sda_at_rise_q)) begin
