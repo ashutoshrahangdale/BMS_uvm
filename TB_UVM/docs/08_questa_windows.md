@@ -223,7 +223,7 @@ Send me, in this order:
 3. `vlog -version` and `vsim -version` output.
 
 That is enough to fix a compile error in one pass — the checkers
-(`scripts\check_consistency.py`, 231 checks; `scripts\precheck\run_precheck.sh`,
+(`scripts\check_consistency.py`, 232 checks; `scripts\precheck\run_precheck.sh`,
 56 RTL checks) rule out the classes of mistake I can already prove absent, so
 whatever remains is in the log.
 

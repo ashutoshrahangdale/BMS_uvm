@@ -12,7 +12,7 @@ in this repository; there is no separate source archive or upload step.
 * **Status:** Source delivery is complete: the UVM agents, RAL, reference models, scoreboard,
   coverage, assertions, virtual sequences, and 37 tests are included. The user guide is checked in
   and cross-referenced against the RTL (`docs/04_guide_crosscheck.md`). The RTL-only prechecks
-  report 56 checks passing and the static consistency checker reports 231 checks passing. **The
+  report 56 checks passing and the static consistency checker reports 232 checks passing. **The
   UVM testbench has not yet been compiled or simulated with Questa/VCS.** Run the Windows smoke test
   and regression before sign-off; see `docs/07_closure.md` §6–7 for required validation and limits.
 

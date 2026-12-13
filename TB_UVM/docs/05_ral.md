@@ -241,7 +241,7 @@ registers with WO trigger bits for the same reason.
 
 Recorded validation in this repository:
 
-* `python3 scripts/check_consistency.py` -> **231 checks, 0 failures**. This
+* `python3 scripts/check_consistency.py` -> **232 checks, 0 failures**. This
   includes register offsets, fields, masks, reset values, backdoor paths, access
   policies, include order, and test-list consistency.
 * `./scripts/precheck/run_precheck.sh` -> **56 checks, 0 errors** in the saved

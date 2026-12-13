@@ -207,7 +207,7 @@ bound to the APB monitor. Consequences:
 
 Executed here:
 
-* `python3 scripts/check_consistency.py` -> **231 checks, 0 failures** (after batch 5).
+* `python3 scripts/check_consistency.py` -> **232 checks, 0 failures** (after batch 5).
   New section **[9]** (20 checks) verifies: the scoreboard's two
   offset<->name tables against the RTL register map, the coverage `cp_reg` bins
   against the same 36 offsets, that all three scoreboard analysis imps and all

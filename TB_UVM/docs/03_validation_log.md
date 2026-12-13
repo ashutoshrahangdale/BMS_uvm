@@ -46,7 +46,7 @@ Questa/VCS, so these are **tool limitations, not code defects**. No SV-lint
 coverage is claimed for `if/`, `sva/`, `env/`, `seq/`, `pkg/`, `top/`.
 
 ### V4 — Static consistency checker (`scripts/check_consistency.py`)
-`-> 231 checks, 0 failures` (76 -> 108 after batch 3, 155 after batch 4, 167 -> 231 after batch 5 (batch 5 tests/SVA, then the delivery scripts);
+`-> 232 checks, 0 failures` (76 -> 108 after batch 3, 155 after batch 4, 167 -> 232 after batch 5 (batch 5 tests/SVA, then the delivery scripts);
 check [10] and the batch-5 include/bind rules are new).
 What it proves:
 
@@ -216,7 +216,7 @@ All five were document fixes — the code was right in every case, and renaming
 the code to match stale prose would have been the wrong repair. Two rules were
 added so this class of drift cannot return: **every `i2c_*_test` named in
 `docs/02`/`docs/07` must exist in `tests.list`**, and **every file path named in
-the documents must exist**. Both pass at 231 checks / 0 failures.
+the documents must exist**. Both pass at 232 checks / 0 failures.
 
 ## V13 — QuestaSim-on-Windows delivery review (2026-11-30)
 
@@ -253,9 +253,25 @@ that look like logic errors).
 
 **Therefore:** the bring-up order in `02_verification_plan.md` §9 is *not* yet
 executed at steps 3–20; steps 1–2 (RTL compile/elaboration) are executed and
-clean. The first Questa compile is expected to surface a small number of
-cosmetic issues (typedef scoping in macros, virtual-interface parameter
-matching); those will be fixed from the actual `vlog` output, not guessed.
+clean. A first Windows compile was subsequently run by the project owner; its output
+and the fixes based on that output are recorded in V14 below. The fixes have not
+yet been recompiled in Questa, so compile and simulation sign-off remain open.
+
+## V14 — first Windows QuestaSim 2024.1 compile feedback (2026-12-13)
+
+The project owner ran `run_windows.bat` on QuestaSim-64 2024.1. **UVM source
+compilation and RTL compilation both passed** (zero errors and warnings); the
+TB compile stopped with 11 errors. The initial diagnostics were rooted in:
+
+| Cause | Observed symptom | Fix in this tree |
+|---|---|---|
+| Missing terminating semicolons on several interface `assert property ... else $error(...)` statements | Parser errors at the next assertion label and cascading interface parse errors (`clk`, `mon_cb`, and `property` reported undefined/redefined) | Terminate each assertion statement in `if/apb_if.sv`, `if/i2c_if.sv`, and `if/i2c_ctrl_if.sv` |
+| `matches` used as a function name | Questa rejects the SystemVerilog reserved keyword at `env/i2c_agent_cfg.svh` | Rename the helper to `addr_matches` and update its call site in `env/i2c_target_agent.svh` |
+| `check_sda_stable` declared after its first procedural use | Questa reports it as undefined during interface parsing | Move the declaration before the interface's initial block |
+
+The static checker was extended to catch these interface syntax patterns. It
+now reports 232 checks passing. **These fixes still need a clean Questa compile**;
+re-run the Windows smoke-test command and share any new `vlog_tb.log` errors.
 
 ## Reproduction
 

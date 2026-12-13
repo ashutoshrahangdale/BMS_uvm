@@ -7,7 +7,7 @@ tree is always self-consistent.
 
 **Current status: all five source-delivery batches are present.** The tree includes the RTL,
 interfaces, agents, RAL, reference models, scoreboard, coverage, assertions, virtual sequences,
-37 tests, scripts, and documentation. The static consistency checker currently reports 231 checks
+37 tests, scripts, and documentation. The static consistency checker currently reports 232 checks
 passing; the recorded RTL-only precheck log reports 56 checks passing. The UVM package has not yet
 been compiled or simulated with Questa/VCS; see `docs/03_validation_log.md` and `docs/07_closure.md`.
 

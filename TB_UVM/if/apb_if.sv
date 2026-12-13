@@ -83,14 +83,14 @@ interface apb_if (input logic pclk, input logic presetn);
   endproperty
 
   A_PENABLE_IMPLIES_PSEL : assert property (p_penable_requires_psel)
-    else $error("APB_IF: PENABLE asserted without PSEL")
+    else $error("APB_IF: PENABLE asserted without PSEL");
   A_SETUP_THEN_ACCESS    : assert property (p_setup_then_access)
-    else $error("APB_IF: PSEL dropped before access phase")
+    else $error("APB_IF: PSEL dropped before access phase");
   A_CTL_STABLE_IN_ACCESS : assert property (p_ctl_stable_in_access)
-    else $error("APB_IF: APB control changed during wait states")
+    else $error("APB_IF: APB control changed during wait states");
   A_NO_PSEL_IN_RESET     : assert property (p_no_psel_during_reset)
-    else $error("APB_IF: PSEL active while presetn low")
+    else $error("APB_IF: PSEL active while presetn low");
   A_PSTRB_ZERO_ON_READ   : assert property (p_pstrb_zero_on_read)
-    else $error("APB_IF: non-zero PSTRB during read transfer")
+    else $error("APB_IF: non-zero PSTRB during read transfer");
 
 endinterface

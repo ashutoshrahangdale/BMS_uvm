@@ -43,7 +43,7 @@ C. LINUX / WSL
    Verilog for the RTL-only prechecks; Python 3 for static consistency checks.
 
 D. WHAT IS AND IS NOT VALIDATED
-   The static checker currently runs 231 checks. The RTL precheck suite runs
+   The static checker currently runs 232 checks. The RTL precheck suite runs
    56 directed checks when Icarus Verilog is installed. Neither validates UVM
    compilation or replaces the Questa/VCS simulation sign-off. See
    docs\03_validation_log.md and docs\07_closure.md.

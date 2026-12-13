@@ -59,7 +59,7 @@ class i2c_tgt_cfg extends uvm_object;
     super.new(name);
   endfunction
 
-  function bit matches(bit [6:0] a);
+  function bit addr_matches(bit [6:0] a);
     bit m0 = (mask0 != 7'd0) && ((a & mask0) == (addr0 & mask0));
     bit m1 = (mask1 != 7'd0) && ((a & mask1) == (addr1 & mask1));
     return m0 || m1;

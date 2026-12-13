@@ -139,7 +139,7 @@ Static (done here, reproducible in this sandbox):
 
 - [x] RTL compiled with Icarus, `-Wall`, 0 errors/warnings
 - [x] 56 RTL-level precheck assertions (`scripts/precheck/run_precheck.sh`)
-- [x] 231 cross-file consistency checks (`scripts/check_consistency.py`)
+- [x] 232 cross-file consistency checks (`scripts/check_consistency.py`)
 - [x] every `config_db` key has a matching `set` of the same type (§[5])
 - [x] every hierarchical reference in the TB and in both SVA files exists in the RTL (§[2])
 - [x] every test in `tests.list` has a class, and every class is listed (§[10])
