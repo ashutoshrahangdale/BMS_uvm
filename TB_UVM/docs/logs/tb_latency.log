@@ -1,0 +1,23 @@
+=== side-effect latency + NACK halt (Icarus) ===
+pass FDATA push reaches the FIFO 2 cycles after the access-phase edge (1 APB pulse register + 1 FIFO pointer update)
+
+-- NACK on a non-existent address --
+pass CONTROLLER_EVENTS.NACK = 0x00000001
+pass STATUS.HOSTIDLE = 0 while halted
+pass second FMT entry kept in the FIFO = 0x00000001
+pass INTR_STATE bit4 (controller_halt) latched = 0x00000010
+pass intr_combined_o = 1
+pass CONTROLLER_EVENTS after W1C = 0x00000000
+pass FMT empty after FMTRST = 0x00000000
+note: HOSTIDLE after clearing the event with an empty FMT FIFO = 0 (expected 0: the FSM stays in ST_NACK_HOLD until a new entry arrives)
+pass controller idle again after NAKOK+STOP close entry
+
+-- O2 on reads: 0x118 raises PSLVERR and still pops the RX FIFO --
+pass RX empty before the alias read = 0x00000000
+pass 0x118 read: PSLVERR = 1 (as for any PADDR[11:8]!=0 access)
+
+===============================
+checks = 11, errors = 0
+*** LATENCY AND HALT MODEL CONFIRMED ***
+===============================
+scripts/precheck/tb_latency.v:150: $finish called at 19340000 (1ps)

@@ -1,0 +1,38 @@
+name: Static and RTL prechecks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: TB_UVM
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Install Icarus Verilog
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes iverilog
+
+      - name: Check shell syntax
+        run: bash -n scripts/*.sh scripts/precheck/*.sh
+
+      - name: Run static consistency checks
+        run: python3 scripts/check_consistency.py
+
+      - name: Run RTL-only prechecks
+        run: ./scripts/precheck/run_precheck.sh

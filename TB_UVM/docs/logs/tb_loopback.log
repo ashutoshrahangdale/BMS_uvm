@@ -1,0 +1,30 @@
+=== end-to-end loopback (Icarus Verilog) ===
+pass O6: RDATA reads X before first push (0x000000xx)
+pass CTRL readback = 0x00000007
+
+-- controller write: START 0xAA, data 0x11, 0x22 + STOP --
+pass FMT drained = 0x00000000
+pass ACQ level = 4
+pass ACQ[0] = {START,0xAA} = 0x000001aa
+pass ACQ[1] = {NONE,0x11} = 0x00000011
+pass ACQ[2] = {NONE,0x22} = 0x00000022
+pass ACQ[3] = {STOP,0} = 0x00000200
+pass ACQ empty read returns X (uninitialised memory)
+pass STATUS.HOSTIDLE = 1 after transfer
+pass STATUS.ACQEMPTY = 1 after drain
+
+-- controller read: START 0xAB, 2 bytes --
+pass ACQ[0] = {START,0xAB} = 0x000001ab
+pass ACQ[1] = {STOP,0} = 0x00000200
+pass RDATA[0] = 0xC4 = 0x000000c4
+pass RDATA[1] = 0xC5 = 0x000000c5
+pass CONTROLLER_EVENTS clean = 0x00000000
+pass TARGET_EVENTS clean (no unexp_stop) = 0x00000000
+pass TARGET_NACK_COUNT = 0 = 0x00000000
+pass both engines idle after read
+
+===============================
+checks = 19, errors = 0
+*** LOOPBACK MODEL CONFIRMED ***
+===============================
+scripts/precheck/tb_loopback.v:152: $finish called at 36340000 (1ps)

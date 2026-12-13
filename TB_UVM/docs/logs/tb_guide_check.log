@@ -1,0 +1,49 @@
+=== guide claims vs supplied RTL (Icarus Verilog) ===
+
+-- reset values (guide section 6) --
+pass INTR_STATE reset = 0x00000000
+pass INTR_ENABLE reset = 0x00000000
+pass CTRL reset = 0x00000000
+pass STATUS reset = 0x0000033c
+pass VAL reset = 0xffffffff
+pass IP_VERSION = 0x49324301
+pass HOST_FIFO_STATUS reset = 0x00000000
+pass TARGET_FIFO_STATUS reset = 0x00000000
+
+-- O1: PSTRB clears unstrobed lanes (guide section 13) --
+pass TIMING0 full-strobe write = 0x000c000c
+pass TIMING0 PSTRB=0001 (unstrobed cleared) = 0x0000000c
+pass TIMING0 PSTRB=0000 clears register = 0x00000000
+
+-- O1b: zero-strobe FDATA still pushes --
+pass zero-strobe FDATA push: FMT level 0 -> 1
+
+-- O2: PADDR[11:8]!=0 -> PSLVERR but access still happens --
+pass high-addr write: PSLVERR = 1
+pass TIMING0 changed despite the error (O2) = 0x1ead1eef
+pass high-addr read returns the aliased register = 0x1ead1eef
+
+-- decode: PADDR[1:0] ignored (guide section 13) --
+pass IP_VERSION via 0x8D = 0x49324301
+pass IP_VERSION via 0x8F = 0x49324301
+pass aliased read: no PSLVERR
+
+-- unmapped offset 0x90 --
+pass unmapped read data = 0x00000000
+pass unmapped read: PSLVERR = 1
+
+-- WO read 0 / RO write ignored --
+pass FDATA (WO) read = 0x00000000
+pass TXDATA (WO) read = 0x00000000
+pass ALERT_TEST (WO stub) read = 0x00000000
+pass RO write ignored (IP_VERSION intact) = 0x49324301
+
+-- intr_o = INTR_STATE & INTR_ENABLE --
+pass intr_o quiet with only bit 1 enabled
+pass INTR_ENABLE readback = 0x00000002
+
+===============================
+checks = 26, errors = 0
+*** ALL GUIDE CLAIMS CONFIRMED ***
+===============================
+scripts/precheck/tb_guide_check.v:163: $finish called at 1380000 (1ps)

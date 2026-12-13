@@ -1,0 +1,50 @@
+===============================================================================
+ BMS I2C UVM environment -- paths and commands
+===============================================================================
+
+A. REPOSITORY LAYOUT
+   The Git checkout contains the full source tree directly under TB_UVM/.
+   No additional archive extraction or upload step is required. The project
+   README is TB_UVM/README.md; the root README links to it.
+
+B. WINDOWS / QUESTASIM
+   Open Command Prompt in the TB_UVM directory:
+
+       run_windows.bat                         compile + smoke test
+       run_windows.bat i2c_reg_test 7          run one test with seed 7
+       run_windows.bat i2c_target_test 3 GUI   run one test with waves
+       questa\win\regress.bat                 full 37-test, 58-run matrix
+
+   To run the steps individually:
+
+       cd questa\win
+       set QUESTA_HOME=C:\questasim64_2023.4   (only if not on PATH)
+       compile.bat
+       run.bat i2c_smoke_test 1
+       regress.bat
+
+   For code coverage, compile with COVER, run one or more tests with COVER,
+   then run coverage.bat. See docs\08_questa_windows.md for details.
+
+   If compilation or simulation fails, retain and share:
+       logs\vlog_uvm.log, logs\vlog_rtl.log, logs\vlog_tb.log  (compile)
+       logs\<test>__seed<n>.log                                (run)
+       vlog -version and vsim -version
+
+C. LINUX / WSL
+   From the TB_UVM directory:
+
+       make compile && make run UVM_TEST=i2c_smoke_test SEED=1
+       make regress NSEEDS=5
+       ./scripts/precheck/run_precheck.sh
+       python3 scripts/check_consistency.py
+
+   Requirements: QuestaSim plus GNU make and Bash for the UVM flow; Icarus
+   Verilog for the RTL-only prechecks; Python 3 for static consistency checks.
+
+D. WHAT IS AND IS NOT VALIDATED
+   The static checker currently runs 231 checks. The RTL precheck suite runs
+   56 directed checks when Icarus Verilog is installed. Neither validates UVM
+   compilation or replaces the Questa/VCS simulation sign-off. See
+   docs\03_validation_log.md and docs\07_closure.md.
+===============================================================================
