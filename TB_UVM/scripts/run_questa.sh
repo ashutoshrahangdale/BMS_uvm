@@ -14,16 +14,20 @@ TEST="${1:-i2c_smoke_test}"
 SEED="${2:-1}"
 VERBOSITY="${VERBOSITY:-UVM_LOW}"
 UVM_SRC="${UVM_SRC:-$QUESTA_HOME/verilog_src/uvm-1.2/src}"
-UVM_INCDIR=()
-if [[ -d "$UVM_SRC" ]]; then UVM_INCDIR=("+incdir+$UVM_SRC"); fi
+UVM_DPI_LIB="${UVM_DPI_LIB:-$PWD/lib/uvm_dpi}"
+if [[ ! -f "$UVM_SRC/uvm_pkg.sv" || ! -f "$UVM_SRC/dpi/uvm_dpi.cc" ]]; then
+  echo "UVM 1.2 sources not found under $UVM_SRC (set UVM_SRC)" >&2; exit 1
+fi
+mkdir -p logs waves "$(dirname "$UVM_DPI_LIB")"
+g++ -fPIC -shared -DQUESTA -x c -I"$QUESTA_HOME/include" "$UVM_SRC/dpi/uvm_dpi.cc" -o "$UVM_DPI_LIB.so"
+rm -rf work
+vlib work
 
-mkdir -p logs waves
-[ -d work ] || vlib work
+vlog -sv -work work "+incdir+$UVM_SRC" "$UVM_SRC/uvm_pkg.sv" -l logs/vlog_uvm.log
+vlog -mfcu -work work -f rtl.f -l logs/vlog_rtl.log
+vlog -sv -mfcu -cuname i2c_uvm_tb -work work "+incdir+$UVM_SRC" -f tb.f -l logs/vlog_tb.log
 
-vlog -sv -work work -f rtl.f -l logs/vlog_rtl.log
-vlog -sv -mfcu -cuname i2c_uvm_tb -work work -L mtiUvm "${UVM_INCDIR[@]}" -f tb.f -l logs/vlog_tb.log
-
-vsim -c -work work -L mtiUvm -voptargs=+acc -suppress 10587 \
+vsim -c -work work -sv_lib "$UVM_DPI_LIB" -voptargs=+acc -suppress 10587 \
      -l "logs/${TEST}__seed${SEED}.log" \
      +UVM_TESTNAME="$TEST" +UVM_VERBOSITY="$VERBOSITY" \
      -sv_seed "$SEED" \

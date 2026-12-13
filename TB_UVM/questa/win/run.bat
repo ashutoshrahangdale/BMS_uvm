@@ -43,7 +43,8 @@ rem ------------------------------------------------------------------ batch
 set "LOG=logs\%TEST%__seed%SEED%.log"
 if not "%PCLK%"=="" set "LOG=logs\%TEST%__seed%SEED%_pclk%PCLK%.log"
 echo [run] %TEST%  seed %SEED%  pclk %PCLK%  -> %LOG%
-vsim -c -work work -L mtiUvm -voptargs=+acc -suppress 10587 -l "%LOG%" !SIMARGS! ^
+if not exist "%UVM_DPI_LIB%.dll" ( echo [run] ERROR: UVM DPI DLL missing. Run compile.bat first. & exit /b 1 )
+vsim -c -work work -sv_lib "%UVM_DPI_LIB%" -voptargs=+acc -suppress 10587 -l "%LOG%" !SIMARGS! ^
      -do "run -all; quit -f" work.i2c_tb_top
 set "VSIM_RC=%ERRORLEVEL%"
 
@@ -70,6 +71,7 @@ rem -------------------------------------------------------------------- gui
 set "WNAME=%TEST%_seed%SEED%"
 if not "%PCLK%"=="" set "WNAME=%TEST%_seed%SEED%_pclk%PCLK%"
 echo [run] %TEST% seed %SEED% in the GUI, waves -> waves\!WNAME!.wlf
-vsim -gui -work work -L mtiUvm -voptargs=+acc -suppress 10587 -wlf "waves\!WNAME!.wlf" !SIMARGS! ^
+if not exist "%UVM_DPI_LIB%.dll" ( echo [run] ERROR: UVM DPI DLL missing. Run compile.bat first. & exit /b 1 )
+vsim -gui -work work -sv_lib "%UVM_DPI_LIB%" -voptargs=+acc -suppress 10587 -wlf "waves\!WNAME!.wlf" !SIMARGS! ^
      -do "do questa/win/waves.do; run -all" work.i2c_tb_top
 exit /b 0

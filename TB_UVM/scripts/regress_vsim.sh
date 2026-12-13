@@ -8,8 +8,13 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 
 NSEEDS="${1:-5}"
+UVM_DPI_LIB="${UVM_DPI_LIB:-$PWD/lib/uvm_dpi}"
 SUMMARY="logs/regress_summary.txt"
 mkdir -p logs
+if [[ ! -f "$UVM_DPI_LIB.so" ]]; then
+  echo "UVM 1.2 DPI library missing: $UVM_DPI_LIB.so (run make compile first)" >&2
+  exit 1
+fi
 : > "$SUMMARY"
 
 # Strip inline comments as well as blank/full-comment lines. tests.list is a
@@ -25,7 +30,7 @@ pass=0; fail=0
 for t in "${TESTS[@]}"; do
   for ((s=1; s<=NSEEDS; s++)); do
     log="logs/${t}__seed${s}.log"
-    if vsim -c -work work -L mtiUvm -voptargs=+acc -suppress 10587 -l "$log" \
+    if vsim -c -work work -sv_lib "$UVM_DPI_LIB" -voptargs=+acc -suppress 10587 -l "$log" \
          +UVM_TESTNAME="$t" +UVM_VERBOSITY=UVM_LOW -sv_seed "$s" \
          work.i2c_tb_top -do "onerror {quit -f -code 1}; run -all; quit -f" \
          >/dev/null 2>&1 \

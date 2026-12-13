@@ -227,7 +227,7 @@ of them live in the delivered tree before this pass:
 | # | Defect | Why it would have hurt | Fix |
 |---|---|---|---|
 | 1 | `scripts/run_questa.ps1` defaulted to `i2c_reg_access_test` | that test does not exist; the first Windows user would have hit `UVM_FATAL: cannot create test` on a fresh checkout, with no indication that the name was stale | script replaced by a shim onto `questa/win`; check §[11b] now fails if any delivery script names a test that is not in `tests.list` |
-| 2 | **No script compiled UVM at all** (`vlog -f tb.f` with neither an `uvm_pkg` in the library nor `-L mtiUvm` nor the include dir) | `import uvm_pkg::*` fails at the very first line of the package; the flow could never have worked as shipped | every entry point (Makefile, `.tcl`, `compile.bat`) compiles UVM 1.2 from `<install>\verilog_src\uvm-1.2\src` first, falls back to `-L mtiUvm`, and passes the include dir |
+| 2 | **No script compiled UVM at all** (historical finding) | `import uvm_pkg::*` failed at the first package import | Superseded: latest Windows Questa 2024.1 run showed `mtiUvm` is UVM 1.1d; Windows now compiles Accellera UVM 1.2 package source and its matching DPI library explicitly. |
 | 3 | No `-mfcu` anywhere | the five interfaces are declared in `$unit` and consumed by the package *and* the top; with one compilation unit per file the failure surfaces ~4,000 lines away from the cause | `-mfcu` on every TB `vlog`; documented in `docs/08` §3 |
 | 4 | The top hard-coded a 10 ns clock | the run matrix promised 25/50/200 MHz sweeps, which were impossible; `+PCLK_MHZ` was documented but not implemented | `+PCLK_MHZ=<n>` now derives `clk_period_ns`, and the clock's first edge waits for the plusarg so a slow-clock run cannot start at 100 MHz |
 | 5 | `config_db` sets, the watchdog and `run_test` sat in three different `initial` blocks | a legitimate race: nothing guarantees the sets execute before the build phase | plusarg -> clock release -> `config_db` -> `run_test`, in one block, in that order |
@@ -275,15 +275,25 @@ re-run the Windows smoke-test command and share any new `vlog_tb.log` errors.
 
 ## V15 — UVM DPI runtime failure (2026-12-13)
 
-The project owner reports a clean QuestaSim 2024.1 compile, followed by eight
-`vsim-3770` unresolved UVM DPI function warnings and a fatal null foreign
-function pointer in `uvm_cmdline_processor`. The flow had compiled only the
-SystemVerilog UVM package from source and had not linked its C DPI implementation.
-The Questa entry points now use the installation's precompiled `mtiUvm` library
-for the package and DPI functions; the matching source tree remains the include
-path for `uvm_macros.svh`. This is a targeted fix, not a verified simulation
-pass: Questa is unavailable in the authoring environment, so rerun the clean
-Windows smoke test and inspect its log.
+The project owner reported unresolved UVM DPI function warnings and a fatal
+null foreign-function pointer in `uvm_cmdline_processor`. An earlier fix tried
+to use the precompiled `mtiUvm` library for package and DPI support. The later
+Questa 2024.1 log disproved that assumption: `mtiUvm` imports built-in UVM 1.1d,
+which is incompatible with this UVM 1.2 testbench. The Windows scripts have
+since been changed to compile the UVM 1.2 package and its DPI DLL from the same
+source tree. This is not yet a verified compile or simulation: Questa is
+unavailable in the authoring environment.
+
+## V16 — Built-in UVM version mismatch (2026-12-13)
+
+The latest Windows log showed UVM 1.1d API use (missing `record_field_int` /
+`print_field_int` and hundreds of argument-count errors), plus enum/integer
+conversion warnings from the workaround macros. The Windows flow now requires
+UVM 1.2 source and no longer uses `-L mtiUvm`; the DPI library is built from
+that same source and loaded with `-sv_lib`. Five enum transaction fields use
+`uvm_field_enum` again, avoiding those integer conversion warnings. These
+changes still require a real Questa 2024.1 compile and simulation before they
+can be called validated.
 
 ## Reproduction
 
