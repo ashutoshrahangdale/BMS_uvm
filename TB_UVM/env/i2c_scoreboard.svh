@@ -31,7 +31,7 @@
 
 //---------------------------------------------------------------- exclusion tags
 `define SB_EXCL_RDATA_X   "RDATA_X"       // read of an empty FIFO returns X (O6)
-`define SB_EXCL_ACQ_DROP  "ACQ_DROP"      // ACQ full: entry lost (O5)
+`define SB_EXCL_ACQ_DROP  "ACQ_DROP"      // ACQ full/reserve: optional entry omitted (O5)
 `define SB_EXCL_FMT_DROP  "FMT_DROP"      // FMT full: command lost
 `define SB_EXCL_BUS_FAULT "BUS_FAULT"     // unexpected NACK / arbitration / OVRD
 
@@ -606,7 +606,17 @@ class i2c_scoreboard extends uvm_scoreboard;
                                     it.data, it.ack, target_ack));
             acq.signal = target_ack ? ACQ_NONE : ACQ_NACK;
             acq.abyte  = it.data;
-            void'(fifo.push_acq(acq));
+            if (target_ack) begin
+              if (fifo.level(FIFO_ACQ) >= fifo.depth - 1)
+                fail("FIFO", "target ACKed data without preserving one ACQ slot for STOP");
+              void'(fifo.push_acq(acq));
+            end else if (fifo.level(FIFO_ACQ) <= fifo.depth - 2) begin
+              void'(fifo.push_acq(acq));
+            end else begin
+              // At one remaining slot, the RTL intentionally omits the
+              // optional NACK-byte annotation so the transaction STOP fits.
+              bump_excl(`SB_EXCL_ACQ_DROP);
+            end
           end
         end
         SYM_STOP: begin

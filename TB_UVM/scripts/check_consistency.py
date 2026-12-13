@@ -827,9 +827,15 @@ else:
 # scenario proving the target stretches before consuming that reserved entry.
 acq_rtl_txt = read("rtl/i2c_target_fsm.v")
 acq_test_txt = read("test/i2c_tests.svh")
+a10_lsb_block = re.search(r"TI_A10_LSB:\s*begin([\s\S]*?)TI_A10_ACK:", acq_rtl_txt)
+a10_ack_block = re.search(r"TI_A10_ACK:\s*begin([\s\S]*?)TI_WDATA:", acq_rtl_txt)
 if ("else if (!acq_ok_addr) begin" in acq_rtl_txt and
         "if (acq_ok_addr) begin" in acq_rtl_txt and
         "SIG_NACK_STOP : SIG_STOP, 8'd0" in acq_rtl_txt and
+        "in_transaction_q <= 1'b1;" not in (a10_lsb_block.group(1) if a10_lsb_block else "") and
+        a10_ack_block is not None and
+        re.search(r"if \(matched_q\)[\s\S]*?in_transaction_q <= 1'b1;", a10_ack_block.group(1)) is not None and
+        "fifo.depth - 2" in sb_txt and "SB_EXCL_ACQ_DROP" in sb_txt and
         "reserve_stall_seen" in acq_test_txt and
         "expected retained STOP" in acq_test_txt):
     ok("target ACQ backpressure reserves STOP capacity and has saturation coverage")
