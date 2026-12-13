@@ -6,8 +6,8 @@
 //                      (unmapped offset or paddr[11:8]!=0), never anything else
 //                    - read data of the plain storage registers must equal the
 //                      scoreboard's own shadow (independent of the RAL)
-//                    - STATUS / FIFO_STATUS must equal the FIFO model, read at
-//                      the level the hardware was showing (2-cycle latency, N4)
+//                    - STATUS FIFO flags are checked when both engines are idle;
+//                      FIFO_STATUS level words use the 2-cycle latency model (N4)
 //                    - RDATA/ACQDATA must return what the FIFO model has, and
 //                      are EXCLUDED from the check when the FIFO is empty (O6)
 //                    - FDATA/TXDATA/FIFO_CTRL drive the FIFO model
@@ -18,8 +18,8 @@
 //                    - ACK expectations against the target model (target side)
 //                    - received/transmitted bytes drive the FIFO model
 //
-//   stage 3  probe : FIFO levels / flags / FSM states from the internal probe,
-//                    compared against the FIFO model inside the latency window
+//   stage 3  probe : FMT/RX/TX levels, flags / FSM states from the internal probe;
+//                    ACQ levels are checked via APB status and ACQDATA sequences
 //
 // Nothing here re-derives an RTL defect: a mismatch is reported with the stage,
 // the item, and the expectation that failed, and every "cannot judge this"
@@ -549,10 +549,11 @@ class i2c_scoreboard extends uvm_scoreboard;
     if (!probe_enabled) return;
 
     // levels: accept anything inside the window [level(t-latency), level(t)]
-    // The controller fetches FMT before START timing; the target fetches TX
-    // before clocking a byte and enqueues ACQ before the passive decoder emits
-    // its event. Compare those queues only when their engines are idle. RX
-    // transitions are checked at the decoded byte boundary.
+    // The controller fetches FMT before START timing and the target fetches TX
+    // before clocking a byte, so compare those queues only when their engines
+    // are idle. RX transitions are checked at the decoded byte boundary. ACQ
+    // is checked through TARGET_FIFO_STATUS and explicit ACQDATA reads; a probe
+    // comparison races both the target enqueue and the delayed APB read pop.
     if (pi.ctrl_state == 4'd0 && !lvl_ok(pi.fmt_lvl, FIFO_FMT, hi, lo))
       fail("PROBE", $sformatf("FMT level %0d outside model window [%0d..%0d]",
                               pi.fmt_lvl, lo, hi));
@@ -562,9 +563,6 @@ class i2c_scoreboard extends uvm_scoreboard;
     if (pi.tgt_state == 4'd0 && !lvl_ok(pi.tx_lvl, FIFO_TX, hi, lo))
       fail("PROBE", $sformatf("TX level %0d outside model window [%0d..%0d]",
                               pi.tx_lvl, lo, hi));
-    if (pi.tgt_state == 4'd0 && !lvl_ok(pi.acq_lvl, FIFO_ACQ, hi, lo))
-      fail("PROBE", $sformatf("ACQ level %0d outside model window [%0d..%0d]",
-                              pi.acq_lvl, lo, hi));
   endfunction
 
   function bit lvl_ok(int observed, fifo_kind_e k, output int hi, output int lo);

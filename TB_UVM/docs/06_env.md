@@ -112,7 +112,7 @@ SDA. Those come out of the bus stage with the `BUS_FAULT` exclusion tag.
 | write `TXDATA` | TX FIFO push + target model queue | never |
 | write `FIFO_CTRL` | the four flushes, and clearing the pending predictions on `FMTRST` | never |
 | write `CTRL/TARGET_ID/TARGET_ID10/EXT_CTRL/TARGET_ACK_CTRL` | keeps the target model's configuration in step | never |
-| read `STATUS` | bits [9:0] minus the two FSM idle bits, against the FIFO model | never |
+| read `STATUS` | FIFO flags against the model while both engines are idle | FIFO flags can change at internal handshakes before the bus decoder retires its model event |
 | read `HOST_FIFO_STATUS` / `TARGET_FIFO_STATUS` | level words, inside the latency window | never |
 | read `RDATA` | value == model, upper bits zero | empty FIFO -> `RDATA_X` |
 | read `ACQDATA` / `ACQ_FIFO_NEXT_DATA` | popped from the model | content check not modelled (§9); empty FIFO -> `RDATA_X` |
@@ -125,9 +125,11 @@ SDA. Those come out of the bus stage with the `BUS_FAULT` exclusion tag.
 target-side ACK expectation, and the FIFO consequences of the byte (a received
 byte pushes RX; a transmitted byte pops TX). `STRETCH` is counted, not judged.
 
-**Stage 3 (probe)**: FIFO levels against the model inside the latency window,
-plus flags. Levels that are one-deep stale are accepted and counted
-(`n_lvl_late`); anything outside the window is an error.
+**Stage 3 (probe)**: FMT and TX levels are compared only while their engines
+are idle; RX levels are compared at the decoded byte boundary. One-deep stale
+levels are accepted and counted (`n_lvl_late`). ACQ level is checked through
+`TARGET_FIFO_STATUS` and the directed ACQDATA sequence instead: the internal
+probe can race the target's enqueue and APB read-pop handshakes.
 
 **Drain (`check_phase`)**: predicted symbols that never appeared are reported
 with the first one named. FIFO contents left over are reported at `UVM_MEDIUM`
