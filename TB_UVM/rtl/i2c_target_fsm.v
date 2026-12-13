@@ -449,7 +449,6 @@ module i2c_target_fsm (
                 reading_q    <= 1'b0;
                 addr10_sel_q <= 1'b1;
                 ackbit_val_q <= 1'b0;
-                in_transaction_q <= 1'b1;
                 // The START/RESTART is queued in TI_A10_ACK only after the
                 // ACQ FIFO has room for it and the eventual STOP.
                 if (ack_ctrl_en_i) ack_ctrl_nbytes_o <= 9'd0;
@@ -485,6 +484,7 @@ module i2c_target_fsm (
                 end else begin
                   sda_o <= ackbit_val_q;
                   if (matched_q) begin
+                    in_transaction_q <= 1'b1;
                     acq_fifo_wvalid_o <= 1'b1;
                     acq_fifo_wdata_o  <= {in_transaction_q ? SIG_RESTART : SIG_START,
                                           {5'b11110, addr10_i[9:8], 1'b0}};
