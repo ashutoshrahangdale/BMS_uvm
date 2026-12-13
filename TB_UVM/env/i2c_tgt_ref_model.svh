@@ -36,8 +36,9 @@ class i2c_tgt_ref_model extends uvm_object;
   bit        gc_en     = 1'b0;
 
   //--------------------------------------------------------- ACK policy
-  bit        ack_ctrl_en = 1'b0;   // TARGET_ACK_CTRL.nack
-  int unsigned ack_ctrl_nbytes = 0;
+  bit        ack_ctrl_en = 1'b0;   // CTRL.ACK_CTRL_EN
+  int unsigned ack_ctrl_nbytes = 0; // ACKs still permitted by software
+  bit        sw_nack_armed = 1'b0;  // TARGET_ACK_CTRL.NACK pulse pending
 
   //------------------------------------------------------ transfer state
   bit        selected   = 1'b0;    // this transfer addressed us
@@ -82,6 +83,8 @@ class i2c_tgt_ref_model extends uvm_object;
     selected = match;
     dir      = rw ? BUS_READ : BUS_WRITE;
     byte_cnt = 0;
+    sw_nack_armed = 1'b0;
+    if (match && ack_ctrl_en) ack_ctrl_nbytes = 0;
     return match;
   endfunction
 
@@ -90,11 +93,21 @@ class i2c_tgt_ref_model extends uvm_object;
     byte_cnt++;
     if (!selected) return 1'b0;            // not addressed: the bus is not ours
     if (dir == BUS_WRITE) begin
-      // ACK until the policy says otherwise
-      if (ack_ctrl_en && (int'(byte_cnt) >= int'(ack_ctrl_nbytes))) begin
-        nack_cnt++;
-        note_nack_generated();      // TARGET_NACK_COUNT counts these
-        return 1'b0;
+      if (ack_ctrl_en) begin
+        if (sw_nack_armed) begin
+          sw_nack_armed = 1'b0;
+          nack_cnt++;
+          note_nack_generated();
+          return 1'b0;
+        end
+        if (ack_ctrl_nbytes != 0) begin
+          ack_ctrl_nbytes--;
+          return 1'b1;
+        end
+        // With ACK control enabled and no credits, the target holds SCL until
+        // software programs more credits or requests a NACK. No bus byte should
+        // be retired during that stretch.
+        return 1'b1;
       end
       return 1'b1;
     end

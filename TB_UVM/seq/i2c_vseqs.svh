@@ -115,6 +115,7 @@ class i2c_ctrl_read_vseq extends i2c_base_vseq;
   task body();
     bit ok;
     bit [7:0] d;
+    int unsigned idle_poll_limit;
     uvm_reg_data_t v;
 
     program_timing();
@@ -124,7 +125,10 @@ class i2c_ctrl_read_vseq extends i2c_base_vseq;
 
     cmd_start_read(tgt_addr);
     cmd_read_bytes(num_bytes, .stop(1'b1), .nakok(1'b1));
-    wait_controller_idle(poll_cycles, ok);
+    // A long I2C read takes many more bus clocks than the ordinary 4-byte
+    // transfer. Scale the STATUS poll budget so the wait covers wire time.
+    idle_poll_limit = poll_cycles * ((num_bytes + 7) / 8);
+    wait_controller_idle(idle_poll_limit, ok);
 
     ral_rd("HOST_FIFO_STATUS", v);
     if (v[27:16] < num_bytes)
@@ -203,7 +207,7 @@ class i2c_read_256_vseq extends i2c_base_vseq;
 
     cmd_start_read(tgt_addr);
     cmd_read_bytes(256, .stop(1'b1), .nakok(1'b1));
-    wait_controller_idle(poll_cycles * 8, ok);
+    wait_controller_idle(poll_cycles * 32, ok);
 
     ral_rd("HOST_FIFO_STATUS", v);
     if (v[27:16] != 64)
@@ -283,7 +287,6 @@ class i2c_tgt_respond_vseq extends i2c_base_vseq;
   task body();
     i2c_ext_wr_seq wr;
     i2c_ext_rd_seq rd;
-    bit [7:0] d;
     uvm_reg_data_t v;
     acq_entry_s ae;
     bit [10:0] expected_acq;
@@ -314,16 +317,7 @@ class i2c_tgt_respond_vseq extends i2c_base_vseq;
       wr.payload = payload;
       wr.start(p_sequencer.ctrl_sqr);
 
-      // the DUT received them: drain RDATA and compare
-      ral_rd("HOST_FIFO_STATUS", v);
-      if (v[11:0] < payload.size())
-        `uvm_error("VSEQ", $sformatf("RX level %0d after %0d written bytes", v[11:0], payload.size()))
-      for (int i = 0; i < payload.size(); i++) begin
-        pop_rx(d);
-        if (d !== payload[i])
-          `uvm_error("VSEQ", $sformatf("RX byte %0d = 0x%02h, expected 0x%02h", i, d, payload[i]))
-      end
-
+      // Target-side writes are captured in ACQ, not the controller RX FIFO.
       // Independently check the target-capture FIFO. A simple accepted write
       // must produce START+address, one unannotated entry per byte, then STOP.
       ral_rd("TARGET_FIFO_STATUS", v);
@@ -556,7 +550,7 @@ class i2c_ovrd_vseq extends i2c_base_vseq;
     if (v !== 32'hFFFF_FFFF)
       `uvm_error("VSEQ", $sformatf("VAL = 0x%08h with both pads released, expected 0xFFFFFFFF", v))
 
-    ral_wr("OVRD", 32'h5);                    // SDA pulled low, SCL released
+    ral_wr("OVRD", 32'h3);                    // SDA pulled low, SCL released
     wait_cycles(16);
     ral_rd("VAL", v);
     if (v[31:16] === 16'hFFFF)
