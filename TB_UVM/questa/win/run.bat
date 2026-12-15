@@ -38,7 +38,7 @@ if not "%PCLK%"=="" set "SIMARGS=!SIMARGS! +PCLK_MHZ=%PCLK%"
 set "UCDB="
 if /i "%COVER%"=="COVER" (
     if not exist logs\coverage_runs mkdir logs\coverage_runs
-    set "UCDB=logs\coverage_runs\%TEST%__seed%SEED%"
+    set "UCDB=logs/coverage_runs/%TEST%__seed%SEED%"
     if not "%PCLK%"=="" set "UCDB=!UCDB!_pclk%PCLK%"
     set "UCDB=!UCDB!.ucdb"
     set "SIMARGS=!SIMARGS! -coverage"
@@ -55,10 +55,14 @@ if not "%PCLK%"=="" set "LOG=logs\%TEST%__seed%SEED%_pclk%PCLK%.log"
 echo [run] %TEST%  seed %SEED%  pclk %PCLK%  -> %LOG%
 if not exist "%UVM_DPI_LIB%.dll" ( echo [run] ERROR: UVM DPI DLL missing. Run compile.bat first. & exit /b 1 )
 set "DO_CMD=run -all; quit -f"
-if defined UCDB set "DO_CMD=coverage save -onexit !UCDB!; run -all; quit -f"
+if defined UCDB set "DO_CMD=run -all; coverage save !UCDB!; quit -f"
 vsim -c -work work -sv_lib "%UVM_DPI_LIB%" -voptargs=+acc -suppress 10587 -l "%LOG%" !SIMARGS! ^
      -do "!DO_CMD!" work.i2c_tb_top
 set "VSIM_RC=%ERRORLEVEL%"
+if defined UCDB if not exist "!UCDB!" (
+    echo [run] ERROR: coverage UCDB was not created: !UCDB!
+    exit /b 1
+)
 
 rem The pass criterion is the line i2c_base_test prints in report_phase.
 rem vsim's own exit code is only a second opinion: UVM_ERROR does not make
