@@ -55,7 +55,7 @@ if not "%PCLK%"=="" set "LOG=logs\%TEST%__seed%SEED%_pclk%PCLK%.log"
 echo [run] %TEST%  seed %SEED%  pclk %PCLK%  -> %LOG%
 if not exist "%UVM_DPI_LIB%.dll" ( echo [run] ERROR: UVM DPI DLL missing. Run compile.bat first. & exit /b 1 )
 set "DO_CMD=run -all; quit -f"
-if defined UCDB set "DO_CMD=run -all; coverage save !UCDB!; quit -f"
+if defined UCDB set "DO_CMD=coverage save -onexit !UCDB!; run -all; quit -f"
 vsim -c -work work -sv_lib "%UVM_DPI_LIB%" -voptargs=+acc -suppress 10587 -l "%LOG%" !SIMARGS! ^
      -do "!DO_CMD!" work.i2c_tb_top
 set "VSIM_RC=%ERRORLEVEL%"
