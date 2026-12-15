@@ -14,7 +14,8 @@
 #>
 param(
     [int] $Seeds = 0,        # 0 = use the seed count in tests.list
-    [int] $Pclk  = 0         # 0 = 100 MHz everywhere, plus the matrix sweeps
+    [int] $Pclk  = 0,        # 0 = 100 MHz everywhere, plus the matrix sweeps
+    [string] $Mode = ""     # COVER = save/merge UCDBs
 )
 
 $ErrorActionPreference = "Continue"
@@ -38,6 +39,14 @@ if (-not $env:UVM_DPI_LIB -or -not (Test-Path ($env:UVM_DPI_LIB + ".dll"))) {
     exit 1
 }
 New-Item -ItemType Directory -Force -Path "logs\regress" | Out-Null
+$coverage = ($Mode -ieq "COVER")
+if ($coverage) {
+    # A coverage regression is a fresh aggregate, never silently mixed with
+    # databases left by an earlier invocation.
+    Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "logs\coverage_runs"
+    New-Item -ItemType Directory -Force -Path "logs\coverage_runs" | Out-Null
+    Write-Host "[regress] code coverage enabled; UCDBs -> logs\coverage_runs" -ForegroundColor Cyan
+}
 
 # ---- parse tests.list: "<name>   # [n] ..."  (lines starting with # are prose)
 $tests = @()
@@ -85,7 +94,13 @@ foreach ($r in $runs) {
                  "+UVM_TESTNAME=$($r.Name)", "-sv_seed", $r.Seed,
                  "+UVM_VERBOSITY=UVM_LOW")
     if ($r.Pclk -gt 0) { $simArgs += "+PCLK_MHZ=$($r.Pclk)" }
-    $simArgs += @("-do", "run -all; quit -f", "work.i2c_tb_top")
+    if ($coverage) {
+        $simArgs += "-coverage"
+        $ucdb = "logs\coverage_runs\$tag.ucdb"
+        $simArgs += @("-do", "coverage save -onexit $ucdb; run -all; quit -f", "work.i2c_tb_top")
+    } else {
+        $simArgs += @("-do", "run -all; quit -f", "work.i2c_tb_top")
+    }
 
     & vsim @simArgs | Out-Null
 

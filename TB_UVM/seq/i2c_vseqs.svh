@@ -516,6 +516,8 @@ class i2c_intr_vseq extends i2c_base_vseq;
       ral_rd("INTR_STATE", v);
       if (v[b] !== 1'b1)
         `uvm_error("VSEQ", $sformatf("INTR_TEST=0x%04h did not set INTR_STATE[%0d]", one, b))
+      else if (p_sequencer.coverage != null)
+        p_sequencer.coverage.sample_interrupt(v[14:0]); // actual RAL readback
 
       ral_wr("INTR_STATE", one);              // W1C
       ral_rd("INTR_STATE", v);

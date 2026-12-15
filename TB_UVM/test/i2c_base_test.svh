@@ -97,7 +97,7 @@ class i2c_base_test extends uvm_test;
   function void connect_phase(uvm_phase phase);
     super.connect_phase(phase);
     if (vsqr == null) `uvm_fatal("TEST", "virtual sequencer was not created")
-    vsqr.bind_handles(env.apb_sqr, env.ctrl_sqr, env.tgt_sqr, env.ral, cfg, env.sb, apb_vif);
+    vsqr.bind_handles(env.apb_sqr, env.ctrl_sqr, env.tgt_sqr, env.ral, cfg, env.sb, env.cov, apb_vif);
     if (env.apb_sqr  == null) `uvm_fatal("TEST", "the APB sequencer was not created")
     if (env.ral      == null) `uvm_info("TEST", "running without the register model (cfg.has_ral=0)",
                                         UVM_MEDIUM)
@@ -117,9 +117,47 @@ class i2c_base_test extends uvm_test;
 
     // 3. drain: let the DUT finish and the scoreboard resolve its predictions
     repeat (drain_cycles) @(posedge apb_vif.pclk);
+    sample_passed_scenario_features();
 
     phase.drop_objection(this, "i2c_base_test scenario complete");
   endtask
+
+  // Feature bins are sampled only after the corresponding directed scenario
+  // completed without UVM errors. Each mapped test contains an explicit DUT
+  // observation/check for the feature; unsupported or untested bins remain
+  // uncovered rather than being inferred from sequence intent.
+  function void sample_passed_scenario_features();
+    uvm_report_server svr;
+    string test_name;
+    if (env == null || env.cov == null) return;
+    svr = uvm_report_server::get_server();
+    if (svr.get_severity_count(UVM_ERROR) != 0 ||
+        svr.get_severity_count(UVM_FATAL) != 0) return;
+
+    test_name = get_type_name();
+    case (test_name)
+      "i2c_filter_test": begin
+        env.cov.sample_feature("FILTER_2");
+        env.cov.sample_feature("FILTER_4");
+        env.cov.sample_feature("FILTER_8");
+        env.cov.sample_feature("FILTER_16");
+      end
+      "i2c_recovery_test":       env.cov.sample_feature("RECOVERY");
+      "i2c_host_timeout_test":   env.cov.sample_feature("HOST_TIMEOUT");
+      "i2c_tgt_timeout_test":    env.cov.sample_feature("TGT_TIMEOUT");
+      "i2c_ack_ctrl_test":       env.cov.sample_feature("ACK_CTRL");
+      "i2c_tx_stretch_ctrl_test": env.cov.sample_feature("TX_STRETCH");
+      "i2c_ovrd_llpbk_test": begin
+        env.cov.sample_feature("OVRD");
+        env.cov.sample_feature("LLPBK");
+      end
+      "i2c_gc_10bit_test": begin
+        env.cov.sample_feature("GC");
+        env.cov.sample_feature("ID10");
+      end
+      default: ; // no feature mapping; its dedicated coverage stays open
+    endcase
+  endfunction
 
   //=========================================================== helpers
   task automatic wait_clocks(int unsigned n);

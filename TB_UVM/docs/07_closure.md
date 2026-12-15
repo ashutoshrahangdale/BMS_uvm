@@ -90,6 +90,18 @@ make coverage                               # vcover report -> logs/code_coverag
 is the full manual (troubleshooting table, expected first-run errors).
 `questa\win\run.bat i2c_smoke_test 1 GUI` opens the waveform layout.
 
+For coverage, rebuild with `questa\win\compile.bat COVER`, then run
+`questa\win\regress.bat 0 0 COVER`. This removes stale per-run UCDBs,
+enables coverage on every matrix run, and saves one UCDB per test/seed/clock
+under `logs\coverage_runs`. Afterward run `questa\win\coverage.bat` to merge
+those UCDBs and report against `logs\coverage_merged.ucdb` (not the `work`
+library). Individual runs can instead use `run.bat <test> <seed> BATCH <pclk>
+COVER`; those UCDBs accumulate until explicitly cleared. A report is valid only
+when merge and all three report commands return success. Feature bins only
+sample after their mapped directed test passes; DMA and error-class bins with
+no corresponding observed sampler remain open and need separate evidence or
+an explicit waiver.
+
 `SEED` becomes `-sv_seed`; `UVM_TEST` becomes `+UVM_TESTNAME`. `+PCLK_MHZ=<n>`
 sets the clock at runtime (the top derives `clk_period_ns` from it), so a PCLK
 sweep needs no TB edit.
