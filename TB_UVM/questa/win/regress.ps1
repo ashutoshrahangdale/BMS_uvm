@@ -94,10 +94,13 @@ foreach ($r in $runs) {
                  "+UVM_TESTNAME=$($r.Name)", "-sv_seed", $r.Seed,
                  "+UVM_VERBOSITY=UVM_LOW")
     if ($r.Pclk -gt 0) { $simArgs += "+PCLK_MHZ=$($r.Pclk)" }
+    $ucdb = $null
     if ($coverage) {
         $simArgs += "-coverage"
-        $ucdb = "logs\coverage_runs\$tag.ucdb"
-        $simArgs += @("-do", "coverage save -onexit $ucdb; run -all; quit -f", "work.i2c_tb_top")
+        # Use forward slashes in the Tcl command: backslashes can be consumed
+        # as Tcl escapes, silently redirecting the UCDB outside this directory.
+        $ucdb = "logs/coverage_runs/$tag.ucdb"
+        $simArgs += @("-do", "run -all; coverage save $ucdb; quit -f", "work.i2c_tb_top")
     } else {
         $simArgs += @("-do", "run -all; quit -f", "work.i2c_tb_top")
     }
@@ -109,6 +112,16 @@ foreach ($r in $runs) {
     $txt = ""
     if (Test-Path $log) { $txt = Get-Content $log -Raw }
     $pass = ($txt -match " : PASS \(0 UVM_ERROR, 0 UVM_FATAL\)")
+    if ($coverage) {
+        $ucdbMissing = -not (Test-Path -LiteralPath $ucdb)
+        if (-not $ucdbMissing) {
+            $ucdbMissing = (Get-Item -LiteralPath $ucdb).Length -eq 0
+        }
+        if ($ucdbMissing) {
+            $pass = $false
+            Write-Host "[coverage] ERROR: expected UCDB was not created: $ucdb" -ForegroundColor Red
+        }
+    }
     $res  = if ($pass) { "PASS" } else { "FAIL" }
     if (-not $pass) { $fail++ }
 
