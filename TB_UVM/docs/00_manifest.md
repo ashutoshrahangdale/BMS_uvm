@@ -7,9 +7,7 @@ tree is always self-consistent.
 
 **Current status: all five source-delivery batches are present.** The tree includes the RTL,
 interfaces, agents, RAL, reference models, scoreboard, coverage, assertions, virtual sequences,
-37 tests, scripts, and documentation. The static consistency checker currently reports 232 checks
-passing; the recorded RTL-only precheck log reports 56 checks passing. The UVM package has not yet
-been compiled or simulated with Questa/VCS; see `docs/03_validation_log.md` and `docs/07_closure.md`.
+37 tests, scripts, and documentation. The current static consistency checker reports 252 checks passing; the repository contains an earlier RTL-only precheck log reporting 56 checks passing. Since that initial manifest, the project owner supplied QuestaSim 2024.1 evidence: UVM 1.2/RTL/TB compilation passed and `i2c_gc_10bit_test` passed seeds 1–5. Full regression and coverage closure remain pending; see `docs/03_validation_log.md` §V17 and the generated BMS PDFs.
 
 ## Delivered — Batch 1/5 — analysis, architecture, pin layer, APB4 agent
 

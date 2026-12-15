@@ -1,8 +1,6 @@
 # Validation log — what was actually run, and what was not
 
-Honesty rule for this project: **no claim of compile or simulation success is made
-for anything that was not executed.** This sandbox has no QuestaSim licence, so
-the UVM layer has been *reviewed and statically checked*, not compiled.
+Honesty rule for this project: **no claim of compile or simulation success is made for anything that was not executed.** Sections V1–V16 are the initial authoring record. Later owner-provided QuestaSim 2024.1 results are recorded in §V17: compile succeeded and the targeted test passed seeds 1–5. The authoring sandbox currently has no Questa or Icarus executable; only the static checker was rerun for the present documentation update.
 
 ## Environment actually used
 
@@ -241,7 +239,7 @@ criterion must be the string `i2c_base_test` prints, and the Windows scripts
 must be CRLF/ASCII (a `.bat` with LF line endings breaks `goto`/labels in ways
 that look like logic errors).
 
-## Not validated (explicit)
+## Validation gaps recorded at V16 (historical; see V17 for later user-run evidence)
 
 | Item | Why | Owner |
 |---|---|---|
@@ -294,6 +292,12 @@ that same source and loaded with `-sv_lib`. Five enum transaction fields use
 `uvm_field_enum` again, avoiding those integer conversion warnings. These
 changes still require a real Questa 2024.1 compile and simulation before they
 can be called validated.
+
+## V17 — QuestaSim 2024.1 user-run compile and targeted regression (2026-12-13)
+
+The project owner supplied Windows logs from QuestaSim 2024.1 against the merged O5 ACQ-retention correction. The UVM 1.2 package, RTL, and testbench compile completed with zero errors and zero compiler warnings. `i2c_gc_10bit_test` passed for seeds 1, 2, 3, 4, and 5; each reported `0 UVM_ERROR, 0 UVM_FATAL`. The run includes general-call and 10-bit address checks plus the directed ACQ saturation/reserved-STOP scenario. Questa emitted two non-fatal coverage warnings for the `any_misaligned` bin containing unknown bits; UVM report warning count was zero. This is user-provided simulation evidence, not a simulation run executed in this authoring sandbox.
+
+Not yet supplied: the full 37-test / 58-run matrix after this RTL correction, and code coverage closure. The local sandbox currently lacks `iverilog`; the consistency checker is available and reports 252 checks passing.
 
 ## Reproduction
 

@@ -220,11 +220,11 @@ Common properties (`i2c_fifo`, DEPTH=64): FWFT read (`rdata_o = mem[rptr]`), `wr
 | FMT | 13 | APB write 0x1C (`FDATA`) | controller `ST_IDLE`/`ST_ACTIVE`/`ST_NACK_HOLD` accept | **push silently dropped**, `overflow_o` unconnected → **no interrupt** | `FIFO_CTRL.FMTRST` |
 | RX | 8 | controller byte complete | APB read 0x18 (`RDATA`) | push dropped, `overflow_o` → `INTR_STATE[3]` (latched) | `FIFO_CTRL.RXRST` |
 | TX | 8 | APB write 0x5C (`TXDATA`) | target `TI_RLOAD` | **push silently dropped**, `overflow_o` unconnected | `FIFO_CTRL.TXRST` |
-| ACQ | 11 | target address/data/STOP events | APB read 0x58 (`ACQDATA`) | push dropped when `acq_full`; target stretches on full and reserves 2 slots (`acq_space2_i = level ≤ 62`) | `FIFO_CTRL.ACQRST` |
+| ACQ | 11 | target address/data/STOP events | APB read 0x58 (`ACQDATA`) | address acceptance reserves room for START/RESTART plus eventual STOP (`acq_space2_i = level ≤ 62`); write-data ACK backpressures when only the STOP slot remains; optional NACK-byte annotation is omitted if it would consume that reserved slot | `FIFO_CTRL.ACQRST` |
 
 Consequences the DV environment must encode (not "assume away"):
 * FMT/TX overflow is **functionally invisible** — the only detectable symptom is `STATUS.*FULL` staying high and the command/data never appearing on the bus. Scoreboard must compare *consumed* count, not *written* count.
-* ACQ-full can lose `STOP` / `NACK` / `NACK_STOP` annotation entries (push guarded by `!acq_fifo_full_i`). A missing STOP entry is **not** a scoreboard error; it must be predicted.
+* ACQ backpressure preserves one slot for the transaction terminator: matched address acceptance waits for enough capacity to queue its START/RESTART marker and eventual STOP; normal write data stretches when capacity is insufficient. In NACK handling, the optional per-byte NACK annotation is omitted when only the reserved STOP slot remains. STOP retention under saturation is directed-tested in `i2c_gc_10bit_test`; the scoreboard flags a data ACK that violates the reserve and counts an intentionally omitted NACK annotation as `ACQ_DROP`.
 * Reading `RDATA`/`ACQDATA` when empty returns **X** and raises `underflow_o` (unconnected). PRDATA for those two addresses is X until the first push after reset.
 
 ---
@@ -304,7 +304,7 @@ a10_head = ADDR10_EN && (shift_q[7:3]==5'b1_1110) && (shift_q[2:1]==TARGET_ID10[
 | Host-inactivity timeout | `{NACK_STOP, 0}` |
 | 10-bit second byte matched | `{START/RESTART, {5'b11110, ID10[9:8], 1'b0}}` |
 
-Every push is guarded by `!acq_fifo_full_i` → **entries can be silently lost** when full.
+Capacity policy in the current RTL: a matched address is not accepted until ACQ has space for its START/RESTART marker and the eventual STOP; received data is ACKed only when the STOP slot remains available, otherwise SCL is stretched. A NACK annotation is optional and may be omitted when only the STOP-reserved slot remains. STOP itself is issued into the reserved capacity. The directed saturation scenario checks that the STOP is retained after the reservation stall.
 
 ### 9.3 Stretch conditions (all "hold SCL low")
 | Condition | State | Status bit |
@@ -370,7 +370,7 @@ scl_pad_o = OVRD.TXOVRDEN ? OVRD.SCLVAL : (recovery_active ? rec_scl : (ctrl_scl
 | 1 | Partial `PSTRB` writes clear unstrobed lanes | **CONFIRMED — by design of this RTL, APB4-legal but field-destructive** | `wdata = pwdata_i & wmask`; every field assign uses `wdata` | RAL must not use byte-strobe writes for read-modify-write unless the field is known zero; `i2c_reg_bit_bash` must expect *clearing*, not preserving |
 | 2 | `PADDR[11:8]` → `PSLVERR` **and** low bits still execute | **CONFIRMED — spec deviation (APB4 §4.1: no side effect on error)** | `addr = {paddr_i[7:2],2'b00}`; `apb_wr/apb_rd` ignore high bits; `pslverr_o` set separately | Test asserts both error **and** side effect; RAL predictor must model the side effect or it desyncs |
 | 3 | FMT/TX overflow writes dropped silently | **CONFIRMED** | `overflow_o` unconnected for both FIFOs | Scoreboard matches on *consumed*, not *written*; coverage bin "push-while-full" |
-| 4 | ACQ-full loses STOP/NACK/NACK_STOP entries | **CONFIRMED** | every `acq_fifo_wvalid_o` guarded by `!acq_fifo_full_i` | Target ref model must drop the same entries |
+| 4 | ACQ saturation could previously lose transaction terminators or annotations | **CORRECTED in current source** | address/data backpressure reserves STOP capacity; optional NACK annotation is omitted at the boundary; `i2c_gc_10bit_test` checks retained STOP | Scoreboard checks reservation and counts the intentionally omitted optional annotation |
 | 5 | RDATA/ACQDATA return X before first push | **CONFIRMED — real X-hazard** | FIFO `mem` never initialised; `rdata_o = mem[rptr]` | Reading empty RDATA/ACQDATA ⇒ X on PRDATA ⇒ **must be excluded from "PRDATA known" assertion**; a design bug candidate for SoC sign-off (X could reach a bus bridge) |
 | 6 | PRDATA/PSLVERR combinational from address | **CONFIRMED** | both in `always @(*)` | Assertions gate on `PSEL && PENABLE`; no setup-phase checks |
 | 7 | Target prefetches TX data on ACK | **CONFIRMED** | `TI_RACK` ACK → `TI_RLOAD` → `tx_fifo_rready_o` | TX ref model pops on host ACK (depth-1 prefetch) |
@@ -393,7 +393,7 @@ scl_pad_o = OVRD.TXOVRDEN ? OVRD.SCLVAL : (recovery_active ? rec_scl : (ctrl_scl
 | F7 | `TARGET_NACK_COUNT` clear is **1 cycle after** the read (`target_nack_clr_q`), and the clear can be combined with an increment (`<= inc ? 1 : 0`) | RAL implication (read-clear, timing) | `i2c_reg_top.v` |
 | F8 | `pprot_i` is accepted but functionally inert (no access control) | Info / APB4 deviation to report | `i2c_apb_top.v` |
 | F9 | `i2c_fifo` has no `mem` initialisation and no ECC/parity — RDATA/ACQDATA X (F/obs #5) plus no data-integrity protection | Info | `i2c_fifo.v` |
-| F10 | `acq_space2_i` compares `level <= 62`, so the "2 free slots" reserve is exact, but `TI_WACK` also pushes `{NACK, byte}` **without** a space check beyond `!acq_full` — a `NACK` annotation can consume the reserved STOP slot | Info | `i2c_target_fsm.v` `TI_WACK` |
+| F10 | Earlier implementation allowed a NACK-byte annotation to consume the ACQ slot intended for STOP. The current RTL gates that optional annotation on `acq_space2_i`; the STOP-retention behavior is checked by `i2c_gc_10bit_test` saturation stimulus and guarded by the scoreboard. | Corrected in current source | `i2c_target_fsm.v` `TI_WACK`; `i2c_tests.svh`; `i2c_scoreboard.svh` |
 
 ### 13.3 `i2c_core.v.orig` vs `i2c_core.v`
 Single difference: `wire host_cmd_complete;` moved **above** its use in the `i2c_controller_fsm` port list. In `.orig` the first use creates an implicit net and the later declaration is a re-declaration (illegal in Verilog-2001; tolerated by Icarus, rejected by Verilator/strict tools). **Delivered `.v` is the correct one; `.orig` excluded from all filelists.**
@@ -406,7 +406,7 @@ Single difference: `wire host_cmd_complete;` moved **above** its use in the `i2c
 2. Never assume PRDATA/PSLVERR are stable during the setup phase.
 3. Never assume `PSTRB` masking preserves bytes; never assume error → no side effect.
 4. Never read empty `RDATA`/`ACQDATA` in a check that requires known data.
-5. Match FMT/TX commands on **consumption**, not on pushes; predict ACQ drops.
+5. Match FMT/TX commands on **consumption**, not on pushes; model ACQ STOP reservation, backpressure, and only the optional NACK-annotation omission.
 6. Model interrupts in **two classes** (live status vs latched event) with different clear paths.
 7. Pop the TX reference queue on **host ACK**, not on SCL edge.
 8. Treat `TIMEOUT_CTRL` as a shared resource; never enable two users in the same check.
