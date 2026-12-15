@@ -12,9 +12,7 @@ in this repository; there is no separate source archive or upload step.
 * **Status:** Source delivery is complete: the UVM agents, RAL, reference models, scoreboard,
   coverage, assertions, virtual sequences, and 37 tests are included. The user guide is checked in
   and cross-referenced against the RTL (`docs/04_guide_crosscheck.md`). The RTL-only prechecks
-  report 56 checks passing and the static consistency checker reports 232 checks passing. **The
-  UVM testbench has not yet been compiled or simulated with Questa/VCS.** Run the Windows smoke test
-  and regression before sign-off; see `docs/07_closure.md` §6–7 for required validation and limits.
+  report 56 checks passing and the current static consistency checker reports 252 checks passing. The project owner has supplied QuestaSim 2024.1 logs showing successful UVM/RTL/testbench compilation and `i2c_gc_10bit_test` passing seeds 1–5. The full regression and coverage closure remain pending; see `docs/03_validation_log.md` §V17 and `docs/07_closure.md` §6–7.
 
 ## Read these first (in this order)
 

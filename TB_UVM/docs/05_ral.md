@@ -1,9 +1,6 @@
 # 05 -- Register Abstraction Layer (batch 3/5)
 
-Status: **written, statically verified, not compiled** (no UVM simulator in this
-sandbox -- see §12). The RAL is derived from `rtl/i2c_reg_top.v` (the address
-decode and the storage itself live there) and cross-checked against the IP user
-guide §36/§37 and `docs/04_guide_crosscheck.md`.
+Historical authoring status: **written and statically verified before UVM compilation was available in this sandbox** (see §12). Later owner-provided QuestaSim 2024.1 compile and targeted-test evidence is recorded in `docs/03_validation_log.md` §V17. The RAL is derived from `rtl/i2c_reg_top.v` (the address decode and the storage itself live there) and cross-checked against the IP user guide §36/§37 and `docs/04_guide_crosscheck.md`.
 
 ## 1. Files
 
@@ -235,7 +232,7 @@ registers with WO trigger bits for the same reason.
 | Unmapped / misaligned / high addresses | not in the map by construction | `i2c_apb_err_test` (raw items) |
 | 2-cycle FIFO side-effect latency (N4) | RAL reads are blocking, order is all it guarantees | `i2c_fifo_test`, RTL-only `tb_latency` precheck |
 | `X` reads on `RDATA`/`ACQDATA` before the first push (O6) | a register read would have to expect `X` | reset RAL walk excludes them; RTL-only `tb_loopback` checks empty `RDATA`; empty `ACQDATA` is not separately asserted |
-| ACQ-full drop / FMT-full drop (O5) | needs a queue model with the real depth | scoreboard |
+| ACQ STOP reservation / optional NACK annotation omission; FMT-full drop | needs depth-aware FIFO model and terminal-slot checking | `i2c_scoreboard`; directed `i2c_gc_10bit_test` saturation subscenario |
 
 ## 12. Validation status
 

@@ -236,9 +236,7 @@ Send me, in this order:
 3. `vlog -version` and `vsim -version` output.
 
 That is enough to fix a compile error in one pass — the checkers
-(`scripts\check_consistency.py`, 232 checks; `scripts\precheck\run_precheck.sh`,
-56 RTL checks) rule out the classes of mistake I can already prove absent, so
-whatever remains is in the log.
+The current static checker reports 252 checks; the checked-in precheck log records 56 RTL-only checks from an earlier run. These static checks do not replace the full Questa regression or coverage closure.
 
 ## 9. What this delivery does *not* do
 

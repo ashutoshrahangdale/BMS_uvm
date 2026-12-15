@@ -1,9 +1,6 @@
 # 06 -- Reference models, scoreboard, coverage, environment (batch 4/5)
 
-Status: **written, statically verified, not compiled** -- there is no UVM
-simulator in this sandbox (`docs/03_validation_log.md` §V6). Everything below
-that is a *check* is traceable to a number the RTL was measured to produce
-(`docs/01_rtl_analysis.md`, `docs/04_guide_crosscheck.md`).
+Historical authoring status: **written and statically verified before UVM compilation was available in this sandbox**. Later owner-provided QuestaSim 2024.1 compile and targeted-test evidence is in `docs/03_validation_log.md` §V17; full regression and coverage closure remain pending. Every checking rule below is traceable to an RTL behavior in `docs/01_rtl_analysis.md` and `docs/04_guide_crosscheck.md`.
 
 ## 1. Files
 
@@ -56,7 +53,7 @@ The model applies the DUT's rules instead of idealising them:
 
 | Situation | What the model does | Why |
 |-----------|--------------------|-----|
-| push into a full FIFO | dropped, counted in `n_drop[kind]` | observation **O5** (ACQ-full loss); the other three FIFOs share the code path |
+| push into a full FIFO | generic FIFO does not accept a push while full; controller FMT/TX overflow remains a silent drop; target ACQ logic is designed to backpressure/reserve STOP capacity and omit an optional NACK-byte annotation at the boundary | ACQ reservation is checked by target RTL, scoreboard and `i2c_gc_10bit_test` |
 | pop from an empty FIFO | returns the previous value, `n_empty_pop[kind]++` | the RTL does not update `rdata` on an empty pop; the emptied case is where `RDATA` reads `X` (**O6**) |
 | flush | empties one FIFO only, `FIFO_CTRL` bits 0..3 are independent | RTL `fifo_rxrst_o/fifo_fmtrst_o/fifo_acqrst_o/fifo_txrst_o` |
 | level | 0..64 on a 12-bit field | `fmt_lvl_o = LVL_PAD \| {{5{1'b0}}, fmt_lvl_n}` |
@@ -148,7 +145,7 @@ in the report, so an exclusion can never grow unnoticed:
 | Tag | Meaning | Source |
 |-----|---------|--------|
 | `RDATA_X` | read of an empty RX/ACQ FIFO returned `X` | observation **O6** |
-| `ACQ_DROP` | ACQ entry lost because the FIFO was full | observation **O5** |
+| `ACQ_DROP` | optional NACK-byte annotation omitted at the STOP-reserved capacity boundary | current O5 policy; data ACK without STOP reserve is a scoreboard error |
 | `FMT_DROP` | FMT command lost because the FIFO was full (also used for a full TX push) | RTL FIFO code path |
 | `BUS_FAULT` | unexpected NACK / arbitration / `OVRD`-driven bus -- judged by the dedicated tests, not by the scoreboard | findings N6, O4, O11 |
 

@@ -1,11 +1,6 @@
 # 07 — Tests, regression matrix, coverage and sign-off (batch 5/5)
 
-Status: **written, statically verified, not compiled.** There is no UVM
-simulator in this sandbox (`docs/03_validation_log.md` §V6), so nothing in this
-document claims a simulation result. Every number that is a *check* comes from
-`scripts/check_consistency.py` or `scripts/precheck/run_precheck.sh`; every
-number that is an *RTL measurement* comes from `docs/01_rtl_analysis.md` and
-`docs/04_guide_crosscheck.md`.
+Historical status at initial authoring: **written and statically verified, UVM compile/simulation not yet available in the authoring sandbox.** Later user-supplied QuestaSim 2024.1 evidence is recorded in `docs/03_validation_log.md` §V17: compile passed and `i2c_gc_10bit_test` passed for seeds 1–5. The full regression and coverage closure remain open. Static counts and source findings below are retained as the record for that earlier snapshot; see current generated PDFs for the current audit baseline.
 
 ---
 

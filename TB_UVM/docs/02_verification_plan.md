@@ -131,7 +131,7 @@ flowchart LR
   CMP --> RPT["report/check_phase<br/>residual-queue emptying"]
 ```
 
-* **Stage 1** — APB side only. Compares *predicted* FIFO level and contents against `HOST_FIFO_STATUS` / `TARGET_FIFO_STATUS` / `STATUS`, and against the FIFO contents read via `RDATA`/`ACQDATA`. Models the **+1 cycle** side-effect latency, silent FMT/TX drops, ACQ-full drops.
+* **Stage 1** — APB side only. Compares *predicted* FIFO level and contents against `HOST_FIFO_STATUS` / `TARGET_FIFO_STATUS` / `STATUS`, and against the FIFO contents read via `RDATA`/`ACQDATA`. Models the measured **+2-cycle FIFO level visibility** (registered APB pulse plus FIFO pointer update), silent FMT/TX drops, and ACQ STOP-capacity reservation/backpressure; an optional NACK-byte annotation may be omitted at the reserve boundary.
 * **Stage 2** — controller: decode each consumed FMT entry into an ordered symbol list (START, addr byte, R/W, data bytes, ACKs, STOP), then match against bus monitor symbols.
 * **Stage 3** — target: from the bus symbol stream, independently decide address match/ACK, expected received bytes, expected ACK entries, and match ACQ FIFO contents.
 * **Ordering** — `i2c_scoreboard` uses per-stream `uvm_tlm_analysis_fifo` with keyed matching (`addr_byte` / `byte_index`), so controller-side and target-side events may arrive in either cycle order without false mismatches.
@@ -141,7 +141,7 @@ flowchart LR
 | Exception | Scope | Justification |
 |---|---|---|
 | `SB_EXCL_RDATA_X` | skip data compare for reads of `RDATA`/`ACQDATA` when the reference FIFO is empty | observation #5, X is RTL behaviour |
-| `SB_EXCL_ACQ_DROP` | allow missing STOP/NACK annotation entries when ACQ was full at that instant | observation #4 |
+| `SB_EXCL_ACQ_DROP` | count an optional NACK-byte annotation omitted when ACQ has only the STOP-reserved slot; the scoreboard separately fails if the target ACKs data without preserving STOP capacity | O5 reservation policy in current `i2c_target_fsm.v` |
 | `SB_EXCL_FMT_DROP` | allow an FMT entry to vanish when `STATUS.FMTFULL` was set at push | observation #3 |
 | `SB_EXCL_BUS_FAULT` | disable symbol matching during deliberate fault injection (stuck low, glitch burst, forced contention) | fault tests only, set by the test in `cfg` |
 
