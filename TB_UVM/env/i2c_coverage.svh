@@ -37,7 +37,7 @@ class i2c_cov_apb extends uvm_subscriber #(apb_seq_item);
       bins high           = {3'b100};      // paddr[11:8] != 0
       bins misaligned     = {3'b001};
       bins high_unmapped  = {3'b110};
-      bins any_misaligned = {3'b??1};
+      wildcard bins any_misaligned = {3'b??1};
     }
     cp_reg: coverpoint tr.addr[7:0] {
       bins offs[] = {8'h00, 8'h04, 8'h08, 8'h0C, 8'h10, 8'h14, 8'h18, 8'h1C,

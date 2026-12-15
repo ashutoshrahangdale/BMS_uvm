@@ -492,7 +492,7 @@ class i2c_fifo_vseq extends i2c_base_vseq;
 endclass
 
 //=============================================================================
-// 9. Interrupt map: all 15 sources, one at a time through INTR_TEST
+// 9. Interrupt map: all 15 sources individually, in a multi-source mask, and together
 //=============================================================================
 class i2c_intr_vseq extends i2c_base_vseq;
   `uvm_object_utils(i2c_intr_vseq)
@@ -523,10 +523,42 @@ class i2c_intr_vseq extends i2c_base_vseq;
       ral_rd("INTR_STATE", v);
       if (v[b] !== 1'b0)
         `uvm_error("VSEQ", $sformatf("W1C did not clear INTR_STATE[%0d]", b))
+      else if (p_sequencer.coverage != null)
+        p_sequencer.coverage.sample_interrupt(v[14:0]); // observed all-clear state
     end
+
+    // Exercise a multi-bit combination, then every source together. These
+    // observed readbacks hit the functional covergroup's multi/all_fifteen bins.
+    ral_wr("INTR_ENABLE", 32'h0000_0003);
+    ral_wr("INTR_TEST",   32'h0000_0003);
+    ral_rd("INTR_STATE", v);
+    if (v[14:0] !== 15'h0003)
+      `uvm_error("VSEQ", $sformatf("combined INTR_TEST=0x0003 read back 0x%04h", v[14:0]))
+    else if (p_sequencer.coverage != null)
+      p_sequencer.coverage.sample_interrupt(v[14:0]);
+    ral_wr("INTR_STATE", 32'h0000_0003);
+    ral_rd("INTR_STATE", v);
+    if (v[14:0] !== 15'h0000)
+      `uvm_error("VSEQ", $sformatf("combined W1C left INTR_STATE=0x%04h", v[14:0]))
+    else if (p_sequencer.coverage != null)
+      p_sequencer.coverage.sample_interrupt(v[14:0]);
+
+    ral_wr("INTR_ENABLE", 32'h0000_7FFF);
+    ral_wr("INTR_TEST",   32'h0000_7FFF);
+    ral_rd("INTR_STATE", v);
+    if (v[14:0] !== 15'h7FFF)
+      `uvm_error("VSEQ", $sformatf("all-source INTR_TEST read back 0x%04h", v[14:0]))
+    else if (p_sequencer.coverage != null)
+      p_sequencer.coverage.sample_interrupt(v[14:0]);
+
     ral_wr("INTR_ENABLE", 32'h0);
     ral_wr("INTR_STATE", 32'h0000_7FFF);
-    `uvm_info("VSEQ", "walked all 15 interrupt sources through INTR_TEST / INTR_STATE", UVM_LOW)
+    ral_rd("INTR_STATE", v);
+    if (v[14:0] !== 15'h0000)
+      `uvm_error("VSEQ", $sformatf("final W1C left INTR_STATE=0x%04h", v[14:0]))
+    else if (p_sequencer.coverage != null)
+      p_sequencer.coverage.sample_interrupt(v[14:0]);
+    `uvm_info("VSEQ", "walked all 15 interrupt sources individually, combined, and all together", UVM_LOW)
   endtask
 endclass
 
