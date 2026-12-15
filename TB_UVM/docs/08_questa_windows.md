@@ -135,8 +135,8 @@ vsim -c -work work -sv_lib "%UVM_DPI_LIB%" -voptargs=+acc -suppress 10587 -l log
   publishes it to the environment; the clock's first edge waits for the plusarg
   so a 25 MHz run cannot silently start at 100 MHz.
 * `-coverage` enables collection for COVER runs. The batch scripts explicitly
-  run the test, issue `coverage save` with a Tcl-safe forward-slash path, then
-  verify that the per-run UCDB exists. The full matrix stores databases under
+  register `coverage save -onexit` before the test with a Tcl-safe
+  forward-slash path, then verify that the per-run UCDB exists. The full matrix stores databases under
   `logs\coverage_runs`; `coverage.bat` merges them before generating reports.
 
 ### `regress.bat` → `regress.ps1`

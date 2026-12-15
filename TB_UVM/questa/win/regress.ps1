@@ -98,9 +98,10 @@ foreach ($r in $runs) {
     if ($coverage) {
         $simArgs += "-coverage"
         # Use forward slashes in the Tcl command: backslashes can be consumed
-        # as Tcl escapes, silently redirecting the UCDB outside this directory.
+        # as Tcl escapes. Register an on-exit save before running so it also
+        # fires when UVM ends the simulation with $finish.
         $ucdb = "logs/coverage_runs/$tag.ucdb"
-        $simArgs += @("-do", "run -all; coverage save $ucdb; quit -f", "work.i2c_tb_top")
+        $simArgs += @("-do", "coverage save -onexit $ucdb; run -all; quit -f", "work.i2c_tb_top")
     } else {
         $simArgs += @("-do", "run -all; quit -f", "work.i2c_tb_top")
     }
