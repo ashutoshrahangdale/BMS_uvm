@@ -19,6 +19,7 @@ class i2c_virtual_sequencer extends uvm_sequencer;
   i2c_reg_block ral;
   i2c_env_cfg   cfg;
   i2c_scoreboard sb;
+  i2c_coverage coverage;
 
   // clock only, so a virtual sequence can wait a few cycles without a driver
   virtual apb_if apb_vif;
@@ -46,13 +47,14 @@ class i2c_virtual_sequencer extends uvm_sequencer;
   // Called by the test once every sequencer exists.
   function void bind_handles(apb_sequencer a, i2c_sequencer_xfer c, i2c_sequencer_tgt t,
                              i2c_reg_block r, i2c_env_cfg cf, i2c_scoreboard s,
-                             virtual apb_if vif);
+                             i2c_coverage cov, virtual apb_if vif);
     apb_sqr  = a;
     ctrl_sqr = c;
     tgt_sqr  = t;
     ral      = r;
     cfg      = cf;
     sb       = s;
+    coverage = cov;
     apb_vif  = vif;
   endfunction
 

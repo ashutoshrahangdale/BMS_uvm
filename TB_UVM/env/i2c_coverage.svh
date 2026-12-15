@@ -2,13 +2,12 @@
 // i2c_coverage.svh -- functional coverage, sampled only from observed events.
 //
 // Every covergroup here is sampled by a monitor's analysis port or by an
-// explicit call from a test at the point where the event was *observed*.
-// Nothing is sampled from a sequence's intent, so the coverage numbers cannot
-// claim behaviour the DUT never produced (that was the rule set in
-// docs/02_verification_plan.md §7).
+// explicit call after a test has checked the corresponding DUT observation.
+// Nothing is sampled from sequence intent: feature sampling is gated on a
+// clean scenario, and interrupt samples use INTR_STATE readback.
 //
 // Layout: three uvm_subscriber children (APB / bus / probe) plus two groups the
-// tests sample directly (interrupt sources, error classes).  Groups: 20,
+// tests sample interrupt sources and selected feature IDs directly. Groups: 20,
 // crosses: 4.  groups that the plan listed but that belong to individual
 // features (DMA, recovery, filter, timeout) are sampled through
 // sample_feature() with a named bin, so a missing feature shows up as a hole

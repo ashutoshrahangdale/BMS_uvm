@@ -46,8 +46,11 @@
 
  6. COVERAGE
        compile.bat COVER
-       run.bat i2c_reg_test 1 BATCH 100 COVER
+       regress.bat 0 0 COVER
        coverage.bat
+    This creates one UCDB per run under logs\coverage_runs, merges them into
+    logs\coverage_merged.ucdb, and writes text/HTML reports. For one-off runs,
+    use run.bat <test> <seed> BATCH <pclk> COVER before coverage.bat.
 
  7. CLEAN
        clean.bat
