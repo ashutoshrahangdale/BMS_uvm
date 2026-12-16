@@ -299,6 +299,12 @@ The project owner supplied Windows logs from QuestaSim 2024.1 against the merged
 
 Not yet supplied: the full 37-test / 58-run matrix after this RTL correction, and code coverage closure. The local sandbox currently lacks `iverilog`; the consistency checker is available and reports 252 checks passing.
 
+## V18 — post-fix Questa coverage compile and interrupt-map run (2026-12-16)
+
+The project owner supplied a fresh QuestaSim 2024.1 `compile.bat COVER` log after the APB wildcard-bin and interrupt-map changes. UVM, RTL, and TB compilation completed successfully (each `vlog` stage reports zero errors and warnings; the UVM DPI C++ build emitted one non-fatal old-style declaration warning). The coverage-enabled `i2c_intr_map_test` at seed 1 / 100 MHz passed with `0 UVM_ERROR, 0 UVM_FATAL`; its UVM summary reports `cg_intr = 100.0%`. The Questa log reports `Saving coverage database on exit`, and `run.bat` returned PASS, which also implies its per-run UCDB existence check succeeded. The former `any_misaligned` invalid-bin warning does not appear in this test log. Questa still warns that code coverage is disabled for some design units/packages/classes/source files.
+
+This is targeted post-fix evidence only. The earlier 58-run aggregate (V17-era source) and its 75.31% covergroup report do not validate the latest changes. The complete coverage-enabled 58-run matrix and merged reports must be regenerated before evaluating coverage closure. No final coverage signoff is claimed.
+
 ## Reproduction
 
 ```
