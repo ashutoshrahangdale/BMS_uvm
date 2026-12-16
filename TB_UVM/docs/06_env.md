@@ -11,7 +11,7 @@ Historical authoring status: **written and statically verified before UVM compil
 | `env/i2c_ctrl_ref_model.svh` | `i2c_ctrl_ref_model`: FMT command -> predicted bus symbols (`pred_sym_s`), including the N1 illegal encoding and the FBYTE=0 -> 256-byte rule. |
 | `env/i2c_tgt_ref_model.svh` | `i2c_tgt_ref_model`: address match with MASK=0 semantics, ACK/NACK policy with `TARGET_ACK_CTRL`, TX queue mirror, `TARGET_NACK_COUNT` shadow. |
 | `env/i2c_scoreboard.svh` | `i2c_scoreboard`: three stages (APB / bus / probe), independent shadow, asynchronous reset tracking, exclusion counters, drain check in `check_phase`. |
-| `env/i2c_coverage.svh` | `i2c_coverage` + three `uvm_subscriber` children: 5 covergroups, 22 coverpoints, 6 crosses, 91 bin sets. |
+| `env/i2c_coverage.svh` | `i2c_coverage` + three `uvm_subscriber` children: 5 covergroups, 21 coverpoints, 6 crosses. |
 | `env/i2c_env.svh` | `i2c_env`: builds agents/monitors/RAL/scoreboard/coverage, binds the predictor, connects every analysis port. |
 
 ## 2. Data flow
@@ -151,18 +151,18 @@ in the report, so an exclusion can never grow unnoticed:
 
 ## 8. Coverage
 
-5 covergroups, 22 coverpoints, 6 crosses, 91 bin sets:
+5 covergroups, 21 coverpoints, 6 crosses:
 
 | Group | Coverpoints | Crosses |
 |-------|-------------|---------|
-| `cg_apb` | dir, address class (mapped / unmapped / high / misaligned / combos), all 36 registers + unmapped bin, 16 strobe values, PSLVERR, wait states | dir x class, register x dir |
-| `cg_bus` | symbol (6), rw, ack, 7-bit vs 10-bit, stretch bucket | symbol x ack, symbol x rw (non-byte bins ignored) |
-| `cg_probe` | four FIFO levels in 5 buckets each, both FSM states, flag vector, bus_free | ctrl state x tgt state, fmt level x rx level |
+| `cg_apb` | dir, address class (mapped / unmapped / high / misaligned / combos), all 36 registers + unmapped bin, 16 strobe values, PSLVERR, zero-wait observation | dir x class, register x dir (non-writable/stub writes ignored) |
+| `cg_bus` | symbol (6), rw, ack, observable stretch (none / detected long) | symbol x ack, symbol x rw (non-byte bins ignored) |
+| `cg_probe` | four FIFO levels in 5 buckets each, 16 controller and 11 legal target FSM states, feasible FIFO flag vectors, bus_free | ctrl state x tgt state, fmt level x rx level |
 | `cg_intr` | each of the 15 interrupt sources, none, all-15, multi | -- |
 | `cg_feature` | 17 feature bins (DMA, filters 2/4/8/16, recovery, both timeouts, ACK control, TX stretch, arbitration loss, loopback, OVRD, 10-bit, GC) and 8 error-class bins (PSTRB, ALIAS, NO_START, FMT_ILLEGAL, FIFO_FULL, TIMING_ZERO, STRETCH_TO) | -- |
 
-`docs/02_verification_plan.md` §7 said "23 covergroups + crosses". That number
-counted individual coverpoints; the reconciliation is 22 coverpoints + 6 crosses
+`cg_bus` no longer claims to measure 10-bit address decoding: the passive bus monitor does not annotate `i2c_item.addr10`; the directed 10-bit test is tracked by the `ID10` feature bin. `cp_wait` only records zero because `i2c_reg_top.v` ties `pready_o` high. The bus stretch coverpoint uses only values the monitor can publish. The revised FIFO flag bins exclude impossible encodings where a single FIFO is simultaneously full and empty. `docs/02_verification_plan.md` §7 said "23 covergroups + crosses". That number
+counted individual coverpoints; the reconciliation is 21 coverpoints + 6 crosses
 across 5 groups, and the feature-level items from the plan live in
 `cg_feature` as named bins instead of one group each. Nothing from the plan's
 list is missing -- but nothing is claimed as covered either: the coverage report

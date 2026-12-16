@@ -305,6 +305,47 @@ The project owner supplied a fresh QuestaSim 2024.1 `compile.bat COVER` log afte
 
 This is targeted post-fix evidence only. The earlier 58-run aggregate (V17-era source) and its 75.31% covergroup report do not validate the latest changes. The complete coverage-enabled 58-run matrix and merged reports must be regenerated before evaluating coverage closure. No final coverage signoff is claimed.
 
+## V19 — updated coverage-enabled 58-run regression and report generation (2026-12-16)
+
+After the `any_misaligned` wildcard and interrupt-map sampling fixes, the project owner supplied a fresh QuestaSim 2024.1 log. Coverage-enabled UVM, RTL, and TB compilation completed successfully (`vlog` stages report zero errors/warnings). All **58/58** matrix runs reported PASS. `coverage.bat` merged the per-run UCDBs into `logs/coverage_merged.ucdb`; detailed, summary, and HTML report commands each completed with zero errors and warnings. This confirms regression execution and coverage-report generation on the updated source.
+
+The summary percentages and detailed hit/miss rows were not included in the supplied transcript. Therefore coverage closure against the targets in `docs/07_closure.md` remains unverified; inspect the regenerated `logs/code_coverage_summary.txt` and `logs/code_coverage.txt`. The earlier 75.31% covergroup result belongs to the pre-fix run and must not be presented as the updated measurement.
+
+## V20 — post-fix aggregate coverage measurements (2026-12-16)
+
+The project owner supplied the updated summary report produced by the 58-run coverage-enabled regression after V18/V19. The reported aggregate metrics are **77.83% total covergroup coverage** (5 types; 332 of 810 bins hit, 478 missed), **76.92% directive coverage** (26 directives), **92.45% assertion coverage** (53 assertions), and **65.30% total coverage by filtered instance view**. These are the post-fix measurements; the earlier 75.31% result is superseded.
+
+Coverage targets remain unmet. Examples from RTL instances: `u_reg` statements 96.24% but branches 87.93%, expressions 58.82%, toggles 71.76%; `u_monitor` statements 95.65%, branches 83.33%, expressions 71.42%, toggles 31.81%; `u_recovery` FSM states 100% but transitions 54.54%, statements 84.78%, toggles 49.52%; `u_controller` FSM states 100% but transitions 55.26%, statements 89.18%, toggles 55.77%; and `u_target` branches 79.54%, expressions 81.25%, statements 84.67%, toggles 52.83%. SVA directive coverage is incomplete (`i2c_state_sva` 6/6; `i2c_bus_sva` 7/8; `i2c_apb_sva` 4/7). The report does not show FSM-state bins for `u_target`.
+
+This establishes the current measured gaps, not full coverage closure. Review `logs/code_coverage.txt` for exact uncovered bins/lines, add justified stimulus or documented waivers, and rerun as needed. Formal closure/waivers remain separate from passing the 58-run simulation matrix.
+
+## V21 — detailed functional coverage holes (2026-12-16)
+
+The project owner supplied focused excerpts from `logs/code_coverage.txt`. Exact functional-coverage gaps shown are:
+
+| Group / point | Observed result and missing bins |
+|---|---|
+| `cg_apb` | 143/152 bins hit (94.07% raw hit; 86.82% Questa type metric). `cp_class`: `high_unmapped`; `cp_wait`: `one`, `more`; `x_dir_class`: both directions with `high_unmapped`; `x_reg_dir`: writes to offsets `0x0C`, `0x18`, `0x58`, `0x68`. |
+| `cg_bus` | 21/25 bins hit (84.00% raw hit; 84.28% type metric). `cp_addr10`: `ten`; `cp_stretch`: `tiny`, `small_stretch`, `mid`. |
+| `cg_probe` | 137/591 bins hit (23.18% raw hit; 73.56% type metric). `cp_tgt_state`: values 11–15; `cp_flags`: 15/256 hit; `x_states`: 64/256 hit; `x_levels`: 9/25 hit. |
+| `cg_feature` | 14/25 bins hit (56.00% raw hit; 44.48% type metric). `cp_feature`: `dma_tx`, `dma_rx`, `filter_bypass`, `arb_lost`; `cp_error`: `pstrb`, `alias_error`, `no_start`, `fmt_illegal`, `fifo_full`, `timing_zero`, `stretch_to`. |
+
+Questa's type-weighted metric differs from raw bin hit rate; retain both as reported. The source review establishes two coverage-model corrections, now made in `env/i2c_coverage.svh`: (1) target FSM legal states are 0–10 (`rtl/i2c_target_fsm.v`; also asserted in `if/i2c_probe_if.sv`), so reserved values 11–15 are excluded; (2) each FIFO's `full_o` and `empty_o` are derived from one level (`rtl/i2c_fifo.v`), so the `cp_flags` bins now exclude contradictory full-and-empty encodings. `x_states` consequently has an 11-state target dimension rather than 16.
+
+The bus monitor only publishes a stretch after SCL has remained low beyond its default 100-cycle threshold. The reported stretch buckets below 33 cycles cannot be sampled through that monitor, so the coverage model now counts `none` and the observable `detected_long` range (101 cycles or more) instead of three permanently empty short-stretch buckets. The excerpt also shows the `C_DMA_RX_REQ` directive at zero hits. Coverage-model changes and directed samples based on this evidence are recorded in V22 below. The original 58/58 result remains evidence for the old source/model only; it does not validate these later changes or establish coverage/formal closure.
+
+## V22 — source-justified coverage-model updates (2026-12-16)
+
+After reviewing the detailed bins against RTL and monitor behavior, the testbench was updated as follows:
+
+- `cg_apb.cp_wait` now models only zero wait cycles because `rtl/i2c_reg_top.v` ties `pready_o` high. The APB register-direction cross ignores writes to `ALERT_TEST` (stub) and the read-only `RDATA`, `ACQDATA`, and `TARGET_NACK_COUNT` ports.
+- The APB error test now accesses aligned `0x190` for both read and write, covering the combined high-address/unmapped class while checking the unmapped read returns zero with `PSLVERR`.
+- `cg_bus` no longer scores 10-bit decode through `i2c_item.addr10`, which the passive bus monitor never populates. The dedicated 10-bit scenario remains represented by the `ID10` feature sample. Stretch buckets are limited to `none` and the monitor-observable `detected_long` (at least 101 cycles at the default threshold).
+- Probe coverage excludes target FSM encodings 11–15 and impossible FIFO flag combinations. The `x_states` cross now has 16 controller states by 11 legal target states.
+- The base test samples `PSTRB`, `ALIAS`, `FIFO_FULL`, and `STRETCH_TO` error bins only after their corresponding directed tests finish without UVM errors/fatals and check the condition.
+
+These changes revise the coverage denominator and event sampling. Recompile and rerun the coverage-enabled 58-run matrix before comparing percentages. Remaining evidence-driven gaps include DMA request exercise (`C_DMA_RX_REQ` was zero in the supplied excerpt), filter bypass, arbitration-loss feature sampling, and the unobserved `NO_START`, `FMT_ILLEGAL`, and `TIMING_ZERO` error classes. Do not sample those without a directed check that observes the condition. No Questa compile/run of V22 has yet been supplied, so no post-update regression, aggregate coverage, or formal closure is claimed.
+
 ## Reproduction
 
 ```

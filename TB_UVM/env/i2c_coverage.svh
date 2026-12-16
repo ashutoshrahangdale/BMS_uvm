@@ -55,12 +55,16 @@ class i2c_cov_apb extends uvm_subscriber #(apb_seq_item);
       bins err  = {1'b1};
     }
     cp_wait: coverpoint tr.access_delay {
-      bins zero    = {0};
-      bins one     = {1};
-      bins more    = {[2:$]};
+      // i2c_reg_top.v ties PREADY high; this implementation has no wait states.
+      bins zero = {0};
     }
     x_dir_class: cross cp_dir, cp_class;
-    x_reg_dir:   cross cp_reg, cp_dir;
+    x_reg_dir: cross cp_reg, cp_dir {
+      // These offsets are read-only FIFO/counter ports, or an APB stub with
+      // no alert sender. Writing them is not a meaningful register operation.
+      ignore_bins non_writable = binsof(cp_reg) intersect {8'h0C, 8'h18, 8'h58, 8'h68} &&
+                                 binsof(cp_dir) intersect {apb_seq_item::APB_WRITE};
+    }
   endgroup
 
   function new(string name = "i2c_cov_apb", uvm_component parent = null);
@@ -105,16 +109,14 @@ class i2c_cov_bus extends uvm_subscriber #(i2c_item);
       bins ack  = {1'b1};
       bins nack = {1'b0};
     }
-    cp_addr10: coverpoint it.addr10 {
-      bins seven = {1'b0};
-      bins ten   = {1'b1};
-    }
+    // i2c_bus_monitor does not decode 10-bit addresses; the directed
+    // 10-bit scenario is sampled by cg_feature instead.
     cp_stretch: coverpoint it.stretch_cycles {
-      bins none  = {0};
-      bins tiny  = {[1:2]};
-      bins small_stretch = {[3:8]};
-      bins mid   = {[9:32]};
-      bins large_stretch = {[33:$]};
+      bins none = {0};
+      // The bus monitor only publishes a stretch after SCL stays low for
+      // stretch_threshold_cycles + 1 (default 101) clocks. Shorter bins can
+      // never be sampled by this monitor, so model the observable event.
+      bins detected_long = {[101:$]};
     }
     x_sym_ack: cross cp_sym, cp_ack {
       // only bytes carry an ACK bit
@@ -173,13 +175,20 @@ class i2c_cov_probe extends uvm_subscriber #(i2c_probe_item);
       bins all16[] = {[4'h0:4'hF]};
     }
     cp_tgt_state: coverpoint pi.tgt_state {
-      bins all16[] = {[4'h0:4'hF]};
+      // i2c_target_fsm.v defines only states 0 through 10; 11 through 15
+      // are reserved encodings and are asserted illegal by i2c_probe_if.sv.
+      bins legal[] = {[4'h0:4'hA]};
     }
     cp_flags: coverpoint {pi.fmt_full, pi.fmt_empty, pi.rx_full, pi.rx_empty,
                           pi.tx_full, pi.tx_empty, pi.acq_full, pi.acq_empty} {
       bins all_empty = {8'b01010101};   // every FIFO empty, none full
       bins all_full  = {8'b10101010};   // every FIFO full, none empty
-      bins mixed[]   = {[8'h00:8'hFF]} with (item != 8'b01010101 && item != 8'b10101010);
+      // A FIFO's full_o and empty_o derive from the same level and cannot
+      // both be true. Exclude those impossible flag encodings from mixed bins.
+      bins mixed[] = {[8'h00:8'hFF]} with (
+        item != 8'b01010101 && item != 8'b10101010 &&
+        item[7:6] != 2'b11 && item[5:4] != 2'b11 &&
+        item[3:2] != 2'b11 && item[1:0] != 2'b11);
     }
     cp_bus_free: coverpoint pi.bus_free {
       bins idle = {1'b1};
