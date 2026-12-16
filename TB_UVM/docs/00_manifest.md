@@ -94,7 +94,7 @@ Decisions from `docs/04_guide_crosscheck.md` as implemented:
 | `env/i2c_ctrl_ref_model.svh` | FMT command -> predicted bus symbols; N1 illegal encoding abandoned, FBYTE=0 -> 256 bytes. |
 | `env/i2c_tgt_ref_model.svh` | Address match (MASK=0 disables), ACK/NACK policy, TX queue mirror, `TARGET_NACK_COUNT` shadow. |
 | `env/i2c_scoreboard.svh` | Three stages (APB / bus / probe), own register shadow, four `SB_EXCL_*` counters, drain check. |
-| `env/i2c_coverage.svh` | 5 covergroups, 22 coverpoints, 6 crosses, 91 bin sets; monitors sample, tests sample features. |
+| `env/i2c_coverage.svh` | 5 covergroups, 21 coverpoints, 6 crosses; monitors sample and tests sample observed feature/error cases. |
 | `env/i2c_env.svh` | Builds everything, binds the predictor, connects 3 scoreboard imps + 3 coverage subscribers. |
 | `docs/06_env.md` | This layer's document: data flow, topologies, model rules, exactly what is checked, known limits. |
 
@@ -118,8 +118,8 @@ Decisions taken in this batch:
 | `seq/i2c_virtual_sequencer.svh` | 74 | `i2c_virtual_sequencer`: `apb_sqr` / `ctrl_sqr` / `tgt_sqr` / `ral` / `cfg` / `sb` / `apb_vif`, wired by `bind_handles()` from the test's `connect_phase` (not from its own `build_phase` — see `docs/03_validation_log.md` §V11 item 6). |
 | `seq/i2c_base_vseq.svh` | 267 | `i2c_base_vseq`: `p_sequencer` declaration, `require_*` guards, clock/time waits, register helpers, FMT command builders, `expect_no_irq`. |
 | `seq/i2c_vseqs.svh` | 575 | 11 scenario virtual sequences; `i2c_ext_wr_seq` / `i2c_ext_rd_seq` (deterministic payload wrappers); 5 APB corner sequences (unmapped, high address, misaligned, back-to-back, random); `fmt_to_bits()`. |
-| `test/i2c_base_test.svh` | 206 | `i2c_base_test`: 4 vifs (one optional), `configure_cfg` / `configure_dut` / `run_scenario` hooks, `dut_read` / `dut_write`, `apb_write_raw` / `apb_read_raw`, `push_fmt_cmd`, `dut_pop_rx`, `wait_clocks`, objection policy, PASS/FAIL `report_phase`. |
-| `test/i2c_tests.svh` | 1542 | The 37 tests of `tests.list` + `i2c_prot_sweep_seq`. |
+| `test/i2c_base_test.svh` | 273 | `i2c_base_test`: 4 vifs (one optional), `configure_cfg` / `configure_dut` / `run_scenario` hooks, `dut_read` / `dut_write`, raw APB helpers, observed feature/error sampling, objection policy, PASS/FAIL `report_phase`. |
+| `test/i2c_tests.svh` | 1691 | The 37 tests of `tests.list` + `i2c_prot_sweep_seq`; APB error test includes high-unmapped read/write. |
 | `sva/i2c_state_sva.sv` | 107 | 14 assertions (FIFO depth ≤ 64 ×4, full/empty vs level ×4, `intr_combined == |intr`, recovery state range, filtered SCL/SDA never X) + 6 covers. |
 | `sva/i2c_state_bind.sv` | 31 | Binds them into `i2c_apb_top` (core FIFO levels, status flags, `intr_o`, `intr_combined_o`, `u_core.u_recovery.state_q`, `u_core.scl_flt` / `sda_flt`). |
 | `docs/07_closure.md` | 173 | The 37-test table with what each proves and how deviations are handled, the 58-run matrix, how to read a failure, the coverage report template, the sign-off checklist (static vs needs-a-simulator), and the limits of this delivery. |

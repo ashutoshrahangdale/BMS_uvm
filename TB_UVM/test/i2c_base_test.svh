@@ -157,6 +157,16 @@ class i2c_base_test extends uvm_test;
       end
       default: ; // no feature mapping; its dedicated coverage stays open
     endcase
+
+    // These scenarios explicitly check the corresponding condition. Sample
+    // only after the scenario has completed without UVM errors/fatals.
+    case (test_name)
+      "i2c_apb_strobe_test": env.cov.sample_error("PSTRB");
+      "i2c_apb_err_test":     env.cov.sample_error("ALIAS");
+      "i2c_rx_overflow_test": env.cov.sample_error("FIFO_FULL");
+      "i2c_tgt_timeout_test":  env.cov.sample_error("STRETCH_TO");
+      default: ; // unobserved error classes remain uncovered
+    endcase
   endfunction
 
   //=========================================================== helpers

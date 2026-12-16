@@ -185,6 +185,14 @@ class i2c_apb_err_test extends i2c_base_test;
     if (d !== 32'h0000_0014)
       `uvm_error("APB_ERR", $sformatf("aliased write did not execute: TIMING0 read 0x%08h", d))
     apb_write_raw(12'h03C, 32'h0, 4'hF);
+
+    // Exercise the combined high-address + unmapped class in both directions.
+    // Offset 0x90 has no register side effect; the read must return zero/SLVERR.
+    apb_write_raw(12'h190, 32'hA5A5_5A5A, 4'hF);
+    apb_read_raw(12'h190, d, err);
+    if (!err) `uvm_error("APB_ERR", "no PSLVERR for high unmapped read at 0x190")
+    if (d !== 32'h0)
+      `uvm_error("APB_ERR", $sformatf("high unmapped read returned 0x%08h, expected zero", d))
   endtask
 endclass
 
